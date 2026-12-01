@@ -3,7 +3,7 @@
   "info": {
     "title": "RFQ Normalizer API",
     "description": "API determinística para normalização de cotações B2B e cálculo de Landed Cost.",
-    "version": "0.1.0"
+    "version": "0.2.0"
   },
   "paths": {
     "/health": {
@@ -135,6 +135,91 @@
             }
           }
         }
+      },
+      "patch": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Update Project",
+        "description": "Update project parameters and recalculate all proposals.",
+        "operationId": "update_project_projects__project_id__patch",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CotacaoProjetoUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CotacaoProjeto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Delete Project",
+        "description": "Delete a project and any stored quotation files.",
+        "operationId": "delete_project_projects__project_id__delete",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/projects/{project_id}/items": {
@@ -143,7 +228,7 @@
           "items"
         ],
         "summary": "Add Requested Item",
-        "description": "Add a requested SKU line item to a project.",
+        "description": "Add a requested SKU line item to a project and rematch existing quotes.",
         "operationId": "add_requested_item_projects__project_id__items_post",
         "parameters": [
           {
@@ -190,13 +275,58 @@
         }
       }
     },
+    "/projects/{project_id}/items/{item_id}": {
+      "delete": {
+        "tags": [
+          "items"
+        ],
+        "summary": "Delete Requested Item",
+        "description": "Delete a requested SKU item and rematch remaining lines.",
+        "operationId": "delete_requested_item_projects__project_id__items__item_id__delete",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "item_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Item Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/projects/{project_id}/quotes/upload": {
       "post": {
         "tags": [
           "quotes"
         ],
         "summary": "Upload Quote",
-        "description": "Receive a supplier quotation via PDF, XLSX, or raw WhatsApp/e-mail text.",
+        "description": "Receive a supplier quotation via PDF, XLSX, or raw text and run normalization.",
         "operationId": "upload_quote_projects__project_id__quotes_upload_post",
         "parameters": [
           {
@@ -243,13 +373,342 @@
         }
       }
     },
+    "/projects/{project_id}/quotes/{proposta_id}": {
+      "get": {
+        "tags": [
+          "quotes"
+        ],
+        "summary": "Get Quote Detail",
+        "description": "Fetch one proposal and its extracted normalized lines.",
+        "operationId": "get_quote_detail_projects__project_id__quotes__proposta_id__get",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "proposta_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Proposta Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PropostaDetalhe"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "quotes"
+        ],
+        "summary": "Delete Quote",
+        "description": "Delete a proposal, its normalized lines, and any stored upload file.",
+        "operationId": "delete_quote_projects__project_id__quotes__proposta_id__delete",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "proposta_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Proposta Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{project_id}/quotes/{proposta_id}/reprocess": {
+      "post": {
+        "tags": [
+          "quotes"
+        ],
+        "summary": "Reprocess Quote",
+        "description": "Re-run extraction and normalization for an existing proposal.",
+        "operationId": "reprocess_quote_projects__project_id__quotes__proposta_id__reprocess_post",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "proposta_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Proposta Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuoteUploadResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{project_id}/lines/{linha_id}": {
+      "patch": {
+        "tags": [
+          "lines"
+        ],
+        "summary": "Update Line",
+        "description": "Manually update line matching or extracted attributes and recalculate proposal.",
+        "operationId": "update_line_projects__project_id__lines__linha_id__patch",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "linha_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Linha Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinhaUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinhaNormalizada"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ncm": {
+      "get": {
+        "tags": [
+          "ncm"
+        ],
+        "summary": "List Ncm",
+        "description": "List all registered NCM tax rates.",
+        "operationId": "list_ncm_ncm_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/NcmAliquota"
+                  },
+                  "type": "array",
+                  "title": "Response List Ncm Ncm Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ncm/{codigo}": {
+      "get": {
+        "tags": [
+          "ncm"
+        ],
+        "summary": "Get Ncm",
+        "description": "Fetch tax rates for an 8-digit NCM code.",
+        "operationId": "get_ncm_ncm__codigo__get",
+        "parameters": [
+          {
+            "name": "codigo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Codigo"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NcmAliquota"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "ncm"
+        ],
+        "summary": "Upsert Ncm",
+        "description": "Create or update NCM tax rates and recalculate projects.",
+        "operationId": "upsert_ncm_ncm__codigo__put",
+        "parameters": [
+          {
+            "name": "codigo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Codigo"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NcmAliquotaUpsert"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NcmAliquota"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/projects/{project_id}/matrix": {
       "get": {
         "tags": [
           "matrix"
         ],
         "summary": "Get Project Matrix",
-        "description": "Return the project overview, requested items, raw quotes, and normalized lines.",
+        "description": "Return project overview, items, quotes, normalized lines, and comparative summaries.",
         "operationId": "get_project_matrix_projects__project_id__matrix_get",
         "parameters": [
           {
@@ -299,25 +758,11 @@
           },
           "moeda_original": {
             "type": "string",
-            "enum": [
-              "BRL",
-              "USD",
-              "EUR",
-              "CNY"
-            ],
             "title": "Moeda Original",
             "default": "USD"
           },
           "incoterm": {
             "type": "string",
-            "enum": [
-              "EXW",
-              "FOB",
-              "CIF",
-              "CFR",
-              "FCA",
-              "DDP"
-            ],
             "title": "Incoterm",
             "default": "FOB"
           },
@@ -343,6 +788,44 @@
               }
             ],
             "title": "File"
+          },
+          "frete_internacional": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Frete Internacional"
+          },
+          "seguro": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seguro"
+          },
+          "custos_origem": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Custos Origem"
+          },
+          "desconto_global_pct": {
+            "type": "number",
+            "title": "Desconto Global Pct",
+            "default": 0.0
           }
         },
         "type": "object",
@@ -407,6 +890,31 @@
             "type": "string",
             "format": "date-time",
             "title": "Created At"
+          },
+          "taxa_cambio_eur_brl": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Taxa Cambio Eur Brl",
+            "default": 6.0
+          },
+          "taxa_cambio_cny_brl": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Taxa Cambio Cny Brl",
+            "default": 0.77
+          },
+          "seguro_pct_padrao": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Seguro Pct Padrao",
+            "default": 0.005
+          },
+          "despesas_aduaneiras_brl": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Despesas Aduaneiras Brl",
+            "default": 0.0
           }
         },
         "type": "object",
@@ -461,6 +969,31 @@
             ],
             "title": "Modal",
             "default": "maritimo"
+          },
+          "taxa_cambio_eur_brl": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Taxa Cambio Eur Brl",
+            "default": 6.0
+          },
+          "taxa_cambio_cny_brl": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Taxa Cambio Cny Brl",
+            "default": 0.77
+          },
+          "seguro_pct_padrao": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Seguro Pct Padrao",
+            "default": 0.005
+          },
+          "despesas_aduaneiras_brl": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Despesas Aduaneiras Brl",
+            "default": 0.0
           }
         },
         "type": "object",
@@ -469,6 +1002,116 @@
         ],
         "title": "CotacaoProjetoCreate",
         "description": "Payload to create a new RFQ quotation project."
+      },
+      "CotacaoProjetoUpdate": {
+        "properties": {
+          "nome": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nome"
+          },
+          "uf_destino": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2,
+                "minLength": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uf Destino"
+          },
+          "modal": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "maritimo",
+                  "aereo",
+                  "rodoviario"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Modal"
+          },
+          "taxa_cambio_usd_brl": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Taxa Cambio Usd Brl"
+          },
+          "taxa_cambio_eur_brl": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Taxa Cambio Eur Brl"
+          },
+          "taxa_cambio_cny_brl": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Taxa Cambio Cny Brl"
+          },
+          "seguro_pct_padrao": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seguro Pct Padrao"
+          },
+          "despesas_aduaneiras_brl": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Despesas Aduaneiras Brl"
+          }
+        },
+        "type": "object",
+        "title": "CotacaoProjetoUpdate",
+        "description": "Payload to update project parameters and trigger recalculation."
       },
       "HTTPValidationError": {
         "properties": {
@@ -720,10 +1363,13 @@
             "type": "string",
             "enum": [
               "EXW",
-              "FOB",
-              "CIF",
-              "CFR",
               "FCA",
+              "FOB",
+              "CFR",
+              "CPT",
+              "CIF",
+              "CIP",
+              "DAP",
               "DDP"
             ],
             "title": "Incoterm Original"
@@ -778,6 +1424,112 @@
             "type": "string",
             "format": "date-time",
             "title": "Created At"
+          },
+          "quantidade_original": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantidade Original"
+          },
+          "unidade_original": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unidade Original"
+          },
+          "preco_unitario_brl": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preco Unitario Brl"
+          },
+          "valor_aduaneiro_brl": {
+            "type": "number",
+            "title": "Valor Aduaneiro Brl",
+            "default": 0.0
+          },
+          "ii_brl": {
+            "type": "number",
+            "title": "Ii Brl",
+            "default": 0.0
+          },
+          "ipi_brl": {
+            "type": "number",
+            "title": "Ipi Brl",
+            "default": 0.0
+          },
+          "pis_cofins_brl": {
+            "type": "number",
+            "title": "Pis Cofins Brl",
+            "default": 0.0
+          },
+          "icms_brl": {
+            "type": "number",
+            "title": "Icms Brl",
+            "default": 0.0
+          },
+          "despesas_brl": {
+            "type": "number",
+            "title": "Despesas Brl",
+            "default": 0.0
+          },
+          "afrmm_brl": {
+            "type": "number",
+            "title": "Afrmm Brl",
+            "default": 0.0
+          },
+          "custos_origem_brl": {
+            "type": "number",
+            "title": "Custos Origem Brl",
+            "default": 0.0
+          },
+          "origem_trecho": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Origem Trecho"
+          },
+          "revisao_necessaria": {
+            "type": "boolean",
+            "title": "Revisao Necessaria",
+            "default": false
+          },
+          "pareamento_manual": {
+            "type": "boolean",
+            "title": "Pareamento Manual",
+            "default": false
+          },
+          "aliquotas_estimadas": {
+            "type": "boolean",
+            "title": "Aliquotas Estimadas",
+            "default": false
+          },
+          "alertas": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Alertas"
           }
         },
         "type": "object",
@@ -804,6 +1556,186 @@
         "title": "LinhaNormalizada",
         "description": "Normalized quotation line item with deterministic Landed Cost breakdown."
       },
+      "LinhaUpdate": {
+        "properties": {
+          "item_requisitado_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Requisitado Id"
+          },
+          "ncm": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ncm"
+          },
+          "quantidade_original": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantidade Original"
+          },
+          "unidade_original": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 30,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unidade Original"
+          },
+          "preco_unitario_original": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preco Unitario Original"
+          },
+          "descricao_original": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Descricao Original"
+          }
+        },
+        "type": "object",
+        "title": "LinhaUpdate",
+        "description": "Payload to manually adjust SKU matching or extracted values of a normalized line."
+      },
+      "NcmAliquota": {
+        "properties": {
+          "codigo": {
+            "type": "string",
+            "title": "Codigo"
+          },
+          "descricao": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Descricao"
+          },
+          "ii": {
+            "type": "number",
+            "title": "Ii"
+          },
+          "ipi": {
+            "type": "number",
+            "title": "Ipi"
+          },
+          "pis": {
+            "type": "number",
+            "title": "Pis"
+          },
+          "cofins": {
+            "type": "number",
+            "title": "Cofins"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "codigo",
+          "ii",
+          "ipi",
+          "pis",
+          "cofins",
+          "updated_at"
+        ],
+        "title": "NcmAliquota",
+        "description": "Stored import tax rates for an 8-digit NCM code."
+      },
+      "NcmAliquotaUpsert": {
+        "properties": {
+          "descricao": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Descricao"
+          },
+          "ii": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Ii"
+          },
+          "ipi": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Ipi"
+          },
+          "pis": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Pis",
+            "default": 0.021
+          },
+          "cofins": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Cofins",
+            "default": 0.0965
+          }
+        },
+        "type": "object",
+        "required": [
+          "ii",
+          "ipi"
+        ],
+        "title": "NcmAliquotaUpsert",
+        "description": "Payload to register or update tax rates for an 8-digit NCM code."
+      },
       "ProjectMatrixResponse": {
         "properties": {
           "projeto": {
@@ -829,6 +1761,27 @@
             },
             "type": "array",
             "title": "Linhas"
+          },
+          "resumo": {
+            "items": {
+              "$ref": "#/components/schemas/ResumoItem"
+            },
+            "type": "array",
+            "title": "Resumo"
+          },
+          "fornecedores": {
+            "items": {
+              "$ref": "#/components/schemas/ResumoFornecedor"
+            },
+            "type": "array",
+            "title": "Fornecedores"
+          },
+          "alertas": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Alertas"
           }
         },
         "type": "object",
@@ -901,10 +1854,13 @@
             "type": "string",
             "enum": [
               "EXW",
-              "FOB",
-              "CIF",
-              "CFR",
               "FCA",
+              "FOB",
+              "CFR",
+              "CPT",
+              "CIF",
+              "CIP",
+              "DAP",
               "DDP"
             ],
             "title": "Incoterm",
@@ -924,6 +1880,62 @@
             "type": "string",
             "format": "date-time",
             "title": "Created At"
+          },
+          "frete_internacional": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Frete Internacional"
+          },
+          "seguro": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seguro"
+          },
+          "custos_origem": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Custos Origem"
+          },
+          "desconto_global_pct": {
+            "type": "number",
+            "title": "Desconto Global Pct",
+            "default": 0.0
+          },
+          "avisos": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Avisos"
+          },
+          "erro_extracao": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Erro Extracao"
           }
         },
         "type": "object",
@@ -936,6 +1948,27 @@
         ],
         "title": "PropostaBruta",
         "description": "Raw supplier quotation upload (PDF, XLSX, or pasted text)."
+      },
+      "PropostaDetalhe": {
+        "properties": {
+          "proposta": {
+            "$ref": "#/components/schemas/PropostaBruta"
+          },
+          "linhas": {
+            "items": {
+              "$ref": "#/components/schemas/LinhaNormalizada"
+            },
+            "type": "array",
+            "title": "Linhas"
+          }
+        },
+        "type": "object",
+        "required": [
+          "proposta",
+          "linhas"
+        ],
+        "title": "PropostaDetalhe",
+        "description": "Detailed view of a supplier quotation and its extracted lines."
       },
       "QuoteUploadResponse": {
         "properties": {
@@ -950,6 +1983,19 @@
           "mensagem": {
             "type": "string",
             "title": "Mensagem"
+          },
+          "avisos": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Avisos"
+          },
+          "linhas_revisao": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Linhas Revisao",
+            "default": 0
           }
         },
         "type": "object",
@@ -959,7 +2005,111 @@
           "mensagem"
         ],
         "title": "QuoteUploadResponse",
-        "description": "Response returned after uploading a supplier quotation."
+        "description": "Response returned after uploading or reprocessing a supplier quotation."
+      },
+      "ResumoFornecedor": {
+        "properties": {
+          "fornecedor": {
+            "type": "string",
+            "title": "Fornecedor"
+          },
+          "total_brl": {
+            "type": "number",
+            "title": "Total Brl",
+            "default": 0.0
+          },
+          "itens_cobertos": {
+            "type": "integer",
+            "title": "Itens Cobertos",
+            "default": 0
+          },
+          "linhas_revisao": {
+            "type": "integer",
+            "title": "Linhas Revisao",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "fornecedor"
+        ],
+        "title": "ResumoFornecedor",
+        "description": "Aggregated totals and coverage per supplier."
+      },
+      "ResumoItem": {
+        "properties": {
+          "item_id": {
+            "type": "string",
+            "title": "Item Id"
+          },
+          "melhor_linha_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Melhor Linha Id"
+          },
+          "melhor_fornecedor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Melhor Fornecedor"
+          },
+          "menor_custo_total_brl": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Menor Custo Total Brl"
+          },
+          "fornecedores_cotados": {
+            "type": "integer",
+            "title": "Fornecedores Cotados",
+            "default": 0
+          },
+          "incoterms": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "EXW",
+                "FCA",
+                "FOB",
+                "CFR",
+                "CPT",
+                "CIF",
+                "CIP",
+                "DAP",
+                "DDP"
+              ]
+            },
+            "type": "array",
+            "title": "Incoterms"
+          },
+          "alerta_incoterm": {
+            "type": "boolean",
+            "title": "Alerta Incoterm",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "item_id"
+        ],
+        "title": "ResumoItem",
+        "description": "Summary of the best offer and Incoterms for one requested item."
       },
       "ValidationError": {
         "properties": {
