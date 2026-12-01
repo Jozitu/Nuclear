@@ -8,7 +8,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 MoedaCode = Literal["BRL", "USD", "EUR", "CNY"]
-IncotermCode = Literal["EXW", "FOB", "CIF", "CFR", "FCA", "DDP"]
+IncotermCode = Literal["EXW", "FCA", "FOB", "CFR", "CPT", "CIF", "CIP", "DAP", "DDP"]
 ModalTransporte = Literal["maritimo", "aereo", "rodoviario"]
 OrigemTipo = Literal["pdf", "xlsx", "texto"]
 ProjetoStatus = Literal["rascunho", "em_analise", "concluido"]
@@ -23,6 +23,23 @@ class CotacaoProjetoCreate(BaseModel):
     uf_destino: str = Field(default="SP", min_length=2, max_length=2)
     taxa_cambio_usd_brl: float = Field(default=5.5, gt=0)
     modal: ModalTransporte = "maritimo"
+    taxa_cambio_eur_brl: float = Field(default=6.0, gt=0)
+    taxa_cambio_cny_brl: float = Field(default=0.77, gt=0)
+    seguro_pct_padrao: float = Field(default=0.005, ge=0, le=1)
+    despesas_aduaneiras_brl: float = Field(default=0.0, ge=0)
+
+
+class CotacaoProjetoUpdate(BaseModel):
+    """Payload to update project parameters and trigger recalculation."""
+
+    nome: str | None = Field(default=None, min_length=1, max_length=200)
+    uf_destino: str | None = Field(default=None, min_length=2, max_length=2)
+    modal: ModalTransporte | None = None
+    taxa_cambio_usd_brl: float | None = Field(default=None, gt=0)
+    taxa_cambio_eur_brl: float | None = Field(default=None, gt=0)
+    taxa_cambio_cny_brl: float | None = Field(default=None, gt=0)
+    seguro_pct_padrao: float | None = Field(default=None, ge=0, le=1)
+    despesas_aduaneiras_brl: float | None = Field(default=None, ge=0)
 
 
 class CotacaoProjeto(BaseModel):
@@ -38,6 +55,10 @@ class CotacaoProjeto(BaseModel):
     modal: ModalTransporte = "maritimo"
     status: ProjetoStatus = "rascunho"
     created_at: datetime
+    taxa_cambio_eur_brl: float = Field(default=6.0, gt=0)
+    taxa_cambio_cny_brl: float = Field(default=0.77, gt=0)
+    seguro_pct_padrao: float = Field(default=0.005, ge=0, le=1)
+    despesas_aduaneiras_brl: float = Field(default=0.0, ge=0)
 
 
 class ItemRequisitadoCreate(BaseModel):
@@ -82,6 +103,12 @@ class PropostaBruta(BaseModel):
     incoterm: IncotermCode = "FOB"
     status_extracao: ExtracaoStatus = "recebida"
     created_at: datetime
+    frete_internacional: float | None = None
+    seguro: float | None = None
+    custos_origem: float | None = None
+    desconto_global_pct: float = 0.0
+    avisos: list[str] = Field(default_factory=list)
+    erro_extracao: str | None = None
 
 
 class LinhaNormalizada(BaseModel):
@@ -111,6 +138,33 @@ class LinhaNormalizada(BaseModel):
     alerta_divergencia: str | None = None
     origem_referencia: str
     created_at: datetime
+    quantidade_original: float | None = None
+    unidade_original: str | None = None
+    preco_unitario_brl: float | None = None
+    valor_aduaneiro_brl: float = 0.0
+    ii_brl: float = 0.0
+    ipi_brl: float = 0.0
+    pis_cofins_brl: float = 0.0
+    icms_brl: float = 0.0
+    despesas_brl: float = 0.0
+    afrmm_brl: float = 0.0
+    custos_origem_brl: float = 0.0
+    origem_trecho: str | None = None
+    revisao_necessaria: bool = False
+    pareamento_manual: bool = False
+    aliquotas_estimadas: bool = False
+    alertas: list[str] = Field(default_factory=list)
+
+
+class LinhaUpdate(BaseModel):
+    """Payload to manually adjust SKU matching or extracted values of a normalized line."""
+
+    item_requisitado_id: str | None = None
+    ncm: str | None = Field(default=None, max_length=20)
+    quantidade_original: float | None = Field(default=None, gt=0)
+    unidade_original: str | None = Field(default=None, min_length=1, max_length=30)
+    preco_unitario_original: float | None = Field(default=None, ge=0)
+    descricao_original: str | None = Field(default=None, min_length=1, max_length=500)
 
 
 class HealthResponse(BaseModel):
@@ -122,11 +176,65 @@ class HealthResponse(BaseModel):
 
 
 class QuoteUploadResponse(BaseModel):
-    """Response returned after uploading a supplier quotation."""
+    """Response returned after uploading or reprocessing a supplier quotation."""
 
     proposta: PropostaBruta
     linhas_criadas: int = Field(ge=0)
     mensagem: str
+    avisos: list[str] = Field(default_factory=list)
+    linhas_revisao: int = Field(default=0, ge=0)
+
+
+class PropostaDetalhe(BaseModel):
+    """Detailed view of a supplier quotation and its extracted lines."""
+
+    proposta: PropostaBruta
+    linhas: list[LinhaNormalizada]
+
+
+class NcmAliquotaUpsert(BaseModel):
+    """Payload to register or update tax rates for an 8-digit NCM code."""
+
+    descricao: str | None = Field(default=None, max_length=300)
+    ii: float = Field(ge=0, le=1)
+    ipi: float = Field(ge=0, le=1)
+    pis: float = Field(default=0.021, ge=0, le=1)
+    cofins: float = Field(default=0.0965, ge=0, le=1)
+
+
+class NcmAliquota(BaseModel):
+    """Stored import tax rates for an 8-digit NCM code."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    codigo: str
+    descricao: str | None = None
+    ii: float
+    ipi: float
+    pis: float
+    cofins: float
+    updated_at: datetime
+
+
+class ResumoItem(BaseModel):
+    """Summary of the best offer and Incoterms for one requested item."""
+
+    item_id: str
+    melhor_linha_id: str | None = None
+    melhor_fornecedor: str | None = None
+    menor_custo_total_brl: float | None = None
+    fornecedores_cotados: int = 0
+    incoterms: list[IncotermCode] = Field(default_factory=list)
+    alerta_incoterm: bool = False
+
+
+class ResumoFornecedor(BaseModel):
+    """Aggregated totals and coverage per supplier."""
+
+    fornecedor: str
+    total_brl: float = 0.0
+    itens_cobertos: int = 0
+    linhas_revisao: int = 0
 
 
 class ProjectMatrixResponse(BaseModel):
@@ -136,3 +244,6 @@ class ProjectMatrixResponse(BaseModel):
     itens: list[ItemRequisitado]
     propostas: list[PropostaBruta]
     linhas: list[LinhaNormalizada]
+    resumo: list[ResumoItem] = Field(default_factory=list)
+    fornecedores: list[ResumoFornecedor] = Field(default_factory=list)
+    alertas: list[str] = Field(default_factory=list)

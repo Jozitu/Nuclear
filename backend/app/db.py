@@ -70,16 +70,73 @@ CREATE TABLE IF NOT EXISTS linhas_normalizadas (
     origem_referencia TEXT NOT NULL,
     created_at TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS ncm_aliquotas (
+    codigo TEXT PRIMARY KEY,
+    descricao TEXT,
+    ii REAL NOT NULL,
+    ipi REAL NOT NULL,
+    pis REAL NOT NULL,
+    cofins REAL NOT NULL,
+    updated_at TEXT NOT NULL
+);
 """
+
+_MIGRATION_COLUMNS: dict[str, dict[str, str]] = {
+    "cotacao_projetos": {
+        "taxa_cambio_eur_brl": "REAL DEFAULT 6.0",
+        "taxa_cambio_cny_brl": "REAL DEFAULT 0.77",
+        "seguro_pct_padrao": "REAL DEFAULT 0.005",
+        "despesas_aduaneiras_brl": "REAL DEFAULT 0.0",
+    },
+    "propostas_brutas": {
+        "frete_internacional": "REAL",
+        "seguro": "REAL",
+        "custos_origem": "REAL",
+        "desconto_global_pct": "REAL DEFAULT 0.0",
+        "avisos": "TEXT DEFAULT '[]'",
+        "erro_extracao": "TEXT",
+        "arquivo_path": "TEXT",
+    },
+    "linhas_normalizadas": {
+        "quantidade_original": "REAL",
+        "unidade_original": "TEXT",
+        "preco_unitario_brl": "REAL",
+        "valor_aduaneiro_brl": "REAL DEFAULT 0",
+        "ii_brl": "REAL DEFAULT 0",
+        "ipi_brl": "REAL DEFAULT 0",
+        "pis_cofins_brl": "REAL DEFAULT 0",
+        "icms_brl": "REAL DEFAULT 0",
+        "despesas_brl": "REAL DEFAULT 0",
+        "afrmm_brl": "REAL DEFAULT 0",
+        "custos_origem_brl": "REAL DEFAULT 0",
+        "origem_trecho": "TEXT",
+        "revisao_necessaria": "INTEGER DEFAULT 0",
+        "pareamento_manual": "INTEGER DEFAULT 0",
+        "aliquotas_estimadas": "INTEGER DEFAULT 0",
+        "alertas": "TEXT DEFAULT '[]'",
+    },
+}
+
+
+def _ensure_columns(conn: sqlite3.Connection, table: str, columns: dict[str, str]) -> None:
+    existing = {
+        row[1] for row in conn.execute(f"PRAGMA table_info({table})").fetchall()
+    }
+    for col, ddl in columns.items():
+        if col not in existing:
+            conn.execute(f"ALTER TABLE {table} ADD COLUMN {col} {ddl}")
 
 
 def init_db(db_path: Path | None = None) -> Path:
-    """Create SQLite tables if they do not exist yet."""
+    """Create SQLite tables and apply additive column migrations if needed."""
     target = db_path or get_db_path()
     target.parent.mkdir(parents=True, exist_ok=True)
     with sqlite3.connect(target) as conn:
         conn.execute("PRAGMA foreign_keys = ON;")
         conn.executescript(SCHEMA_SQL)
+        for table, cols in _MIGRATION_COLUMNS.items():
+            _ensure_columns(conn, table, cols)
         conn.commit()
     return target
 
