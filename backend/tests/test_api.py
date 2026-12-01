@@ -15,7 +15,9 @@ from scripts.export_openapi import export_openapi
 @pytest.fixture()
 def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> TestClient:
     db_file = tmp_path / "test_rfq.db"
+    storage_dir = tmp_path / "storage"
     monkeypatch.setenv("RFQ_DB_PATH", str(db_file))
+    monkeypatch.setenv("RFQ_STORAGE_DIR", str(storage_dir))
     with TestClient(app) as test_client:
         yield test_client
 
@@ -58,9 +60,10 @@ def test_create_project_and_upload_quotes(client: TestClient) -> None:
         },
     )
     assert item_resp.status_code == 201
+    item_id = item_resp.json()["id"]
     assert item_resp.json()["codigo_sku"] == "ADSS-80-6FO"
 
-    # Upload via texto bruto (WhatsApp / e-mail)
+    # Upload via texto bruto (WhatsApp / e-mail) -> extrai e pareia 1 linha ao item ADSS-80-6FO
     txt_resp = client.post(
         f"/projects/{project_id}/quotes/upload",
         data={
@@ -71,9 +74,12 @@ def test_create_project_and_upload_quotes(client: TestClient) -> None:
         },
     )
     assert txt_resp.status_code == 201
-    assert txt_resp.json()["proposta"]["origem_tipo"] == "texto"
+    txt_body = txt_resp.json()
+    assert txt_body["proposta"]["origem_tipo"] == "texto"
+    assert txt_body["proposta"]["status_extracao"] == "extraida"
+    assert txt_body["linhas_criadas"] == 1
 
-    # Upload via arquivo .xlsx
+    # Upload via bytes inválidos de .xlsx -> retorna 201 com status_extracao == "erro"
     xlsx_resp = client.post(
         f"/projects/{project_id}/quotes/upload",
         data={
@@ -90,8 +96,11 @@ def test_create_project_and_upload_quotes(client: TestClient) -> None:
         },
     )
     assert xlsx_resp.status_code == 201
-    assert xlsx_resp.json()["proposta"]["origem_tipo"] == "xlsx"
-    assert xlsx_resp.json()["proposta"]["nome_arquivo"] == "cotacao_ningbo.xlsx"
+    xlsx_body = xlsx_resp.json()
+    assert xlsx_body["proposta"]["origem_tipo"] == "xlsx"
+    assert xlsx_body["proposta"]["nome_arquivo"] == "cotacao_ningbo.xlsx"
+    assert xlsx_body["proposta"]["status_extracao"] == "erro"
+    assert xlsx_body["linhas_criadas"] == 0
 
     matrix_resp = client.get(f"/projects/{project_id}/matrix")
     assert matrix_resp.status_code == 200
@@ -99,7 +108,8 @@ def test_create_project_and_upload_quotes(client: TestClient) -> None:
     assert matrix["projeto"]["id"] == project_id
     assert len(matrix["itens"]) == 1
     assert len(matrix["propostas"]) == 2
-    assert matrix["linhas"] == []
+    assert len(matrix["linhas"]) == 1
+    assert matrix["linhas"][0]["item_requisitado_id"] == item_id
 
 
 def test_upload_quote_validation_errors(client: TestClient) -> None:
