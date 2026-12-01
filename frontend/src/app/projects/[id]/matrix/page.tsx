@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
-import { api, brl, type Linha, type Matriz } from "@/lib/api";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { api, brl, type Linha, type LinhaUpdate, type Matriz } from "@/lib/api";
 import { montar } from "@/lib/matrix";
-import { ErrorBox, Shell, btnCls } from "@/components/ui";
+import { ErrorBox, Shell, btnCls, inputCls } from "@/components/ui";
 
 export default function MatrizPage() {
   const { id } = useParams<{ id: string }>();
@@ -13,7 +13,17 @@ export default function MatrizPage() {
   const [erro, setErro] = useState<string | null>(null);
   const [sel, setSel] = useState<Linha | null>(null);
 
-  useEffect(() => { api.matrix(id).then(setM).catch((e) => setErro(e.message)); }, [id]);
+  const load = useCallback(
+    () => api.matrix(id).then((x) => { setM(x); setSel((s) => (s ? x.linhas.find((l) => l.id === s.id) ?? null : s)); }).catch((e) => setErro(e.message)),
+    [id],
+  );
+  useEffect(() => { load(); }, [load]);
+
+  async function ajustar(b: LinhaUpdate) {
+    if (!sel) return;
+    setErro(null);
+    try { await api.patchLine(id, sel.id, b); await load(); } catch (e) { setErro((e as Error).message); }
+  }
   const d = useMemo(() => (m ? montar(m) : null), [m]);
   const proposta = sel && m?.propostas.find((p) => p.id === sel.proposta_id);
 
@@ -24,6 +34,9 @@ export default function MatrizPage() {
       actions={<Link href={`/projects/${id}/export`} className={btnCls}>Exportar .xlsx →</Link>}
     >
       <ErrorBox msg={erro} />
+      {m?.alertas && m.alertas.length > 0 && (
+        <ul className="mb-4 list-disc rounded bg-amber-50 p-3 pl-7 text-sm text-amber-800">{m.alertas.map((a, i) => <li key={i}>{a}</li>)}</ul>
+      )}
       {d && m && (
         <>
           {d.fornecedores.length === 0 ? (
@@ -55,8 +68,9 @@ export default function MatrizPage() {
                               <button onClick={() => setSel(c.linha)} className="text-left hover:underline" aria-label={`Auditar ${f} ${item.codigo_sku}`}>
                                 <div className="font-semibold">{brl(c.linha.custo_total_landed_brl)}{c.melhor && " ✓ menor TCO"}</div>
                                 <div className="text-xs text-zinc-500">{brl(c.linha.custo_unitario_landed_brl)}/un · {c.linha.incoterm_original}</div>
-                                {c.linha.alerta_divergencia && <div className="text-xs text-amber-700">⚠ {c.linha.alerta_divergencia}</div>}
-                                {c.linha.confianca_pareamento < 0.8 && <div className="text-xs text-red-600">Revisar pareamento ({Math.round(c.linha.confianca_pareamento * 100)}%)</div>}
+                                {(c.linha.alertas?.length ? c.linha.alertas : c.linha.alerta_divergencia ? [c.linha.alerta_divergencia] : []).map((a, i) => <div key={i} className="text-xs text-amber-700">⚠ {a}</div>)}
+                                {(c.linha.revisao_necessaria || c.linha.confianca_pareamento < 0.8) && <div className="text-xs text-red-600">Revisar ({Math.round(c.linha.confianca_pareamento * 100)}%)</div>}
+                                {c.linha.pareamento_manual && <div className="text-xs text-zinc-500">pareado manualmente</div>}
                               </button>
                             ) : <span className="text-zinc-400">—</span>}
                           </td>
@@ -68,7 +82,7 @@ export default function MatrizPage() {
                 <tfoot className="border-t-2 border-zinc-300 bg-zinc-50 font-semibold dark:border-zinc-700 dark:bg-zinc-900">
                   <tr>
                     <td className="p-3">Total (itens cotados)</td>
-                    {d.fornecedores.map((f) => <td key={f} className="p-3">{brl(d.totais[f])}<div className="text-xs font-normal text-zinc-500">{d.cobertura[f]}/{m.itens.length} itens</div></td>)}
+                    {d.fornecedores.map((f) => <td key={f} className="p-3">{brl(d.totais[f])}<div className="text-xs font-normal text-zinc-500">{d.cobertura[f]}/{m.itens.length} itens{d.revisao[f] > 0 && <span className="text-red-600"> · {d.revisao[f]} p/ revisão</span>}</div></td>)}
                   </tr>
                 </tfoot>
               </table>
@@ -98,13 +112,23 @@ export default function MatrizPage() {
               ["Fornecedor", sel.fornecedor],
               ["Descrição original", sel.descricao_original],
               ["Origem (página/célula)", sel.origem_referencia],
+              ["Trecho original", sel.origem_trecho ?? "—"],
               ["Part number", sel.part_number ?? "—"],
               ["NCM", sel.ncm ?? "—"],
               ["Preço original", `${sel.preco_unitario_original} ${sel.moeda_original} (${sel.incoterm_original})`],
               ["Qtd / un.", `${sel.quantidade} ${sel.unidade_normalizada}`],
+              ["Preço unitário (BRL)", brl(sel.preco_unitario_brl)],
+              ["Valor aduaneiro", brl(sel.valor_aduaneiro_brl)],
+              ["Custos de origem", brl(sel.custos_origem_brl)],
               ["Frete rateado", brl(sel.frete_rateado_brl)],
               ["Seguro rateado", brl(sel.seguro_rateado_brl)],
-              ["Tributos", brl(sel.tributos_brl)],
+              ["II", brl(sel.ii_brl)],
+              ["IPI", brl(sel.ipi_brl)],
+              ["PIS/COFINS", brl(sel.pis_cofins_brl)],
+              ["ICMS", brl(sel.icms_brl)],
+              ["Despesas aduaneiras", brl(sel.despesas_brl)],
+              ["AFRMM", brl(sel.afrmm_brl)],
+              ["Tributos (total)", brl(sel.tributos_brl)],
               ["Landed unitário", brl(sel.custo_unitario_landed_brl)],
               ["Landed total", brl(sel.custo_total_landed_brl)],
               ["Confiança do pareamento", `${Math.round(sel.confianca_pareamento * 100)}%`],
@@ -112,7 +136,21 @@ export default function MatrizPage() {
               <div key={k} className="flex justify-between gap-4 border-b border-zinc-100 pb-1 dark:border-zinc-800"><dt className="text-zinc-500">{k}</dt><dd className="text-right">{v}</dd></div>
             ))}
           </dl>
-          {sel.alerta_divergencia && <p className="mt-3 rounded bg-amber-50 p-3 text-sm text-amber-800">⚠ {sel.alerta_divergencia}</p>}
+          {(sel.alertas?.length ? sel.alertas : sel.alerta_divergencia ? [sel.alerta_divergencia] : []).map((a, i) => <p key={i} className="mt-3 rounded bg-amber-50 p-3 text-sm text-amber-800">⚠ {a}</p>)}
+          {sel.aliquotas_estimadas && <p className="mt-3 rounded bg-amber-50 p-3 text-sm text-amber-800">Alíquotas estimadas: cadastre o NCM para cálculo exato.</p>}
+          <div className="mt-5 space-y-3 border-t border-zinc-200 pt-4 dark:border-zinc-800">
+            <h3 className="text-sm font-medium">Ajuste manual</h3>
+            <label className="block text-sm"><span className="mb-1 block text-zinc-500">Item requisitado pareado</span>
+              <select aria-label="Item pareado" className={inputCls} value={sel.item_requisitado_id ?? ""} onChange={(e) => ajustar({ item_requisitado_id: e.target.value || null })}>
+                <option value="">(sem pareamento)</option>
+                {m?.itens.map((i) => <option key={i.id} value={i.id}>{i.codigo_sku} — {i.descricao}</option>)}
+              </select>
+            </label>
+            <form key={sel.id} className="flex gap-2" onSubmit={(e) => { e.preventDefault(); ajustar({ ncm: String(new FormData(e.currentTarget).get("ncm") || "") || null }); }}>
+              <input name="ncm" defaultValue={sel.ncm ?? ""} placeholder="NCM" aria-label="NCM" className={inputCls} />
+              <button className={btnCls}>Salvar NCM</button>
+            </form>
+          </div>
           {proposta?.conteudo_bruto && (
             <>
               <h3 className="mt-5 mb-1 text-sm font-medium">Conteúdo bruto da proposta</h3>

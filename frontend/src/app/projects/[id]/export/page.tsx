@@ -25,7 +25,7 @@ export default function ExportPage() {
         { header: "Fornecedor", width: 22 }, { header: "SKU", width: 14 }, { header: "Descrição", width: 36 },
         { header: "Incoterm", width: 10 }, { header: "Qtd", width: 10 }, { header: "Preço orig.", width: 12 },
         { header: "Moeda", width: 8 }, { header: "Frete BRL", width: 12 }, { header: "Seguro BRL", width: 12 },
-        { header: "Tributos BRL", width: 13 }, { header: "Landed unit. BRL", width: 16 }, { header: "Landed total BRL", width: 16 },
+        { header: "II BRL", width: 11 }, { header: "IPI BRL", width: 11 }, { header: "PIS/COFINS BRL", width: 14 }, { header: "ICMS BRL", width: 11 }, { header: "Despesas BRL", width: 12 }, { header: "Tributos total BRL", width: 16 }, { header: "Landed unit. BRL", width: 16 }, { header: "Landed total BRL", width: 16 },
         { header: "Origem", width: 24 }, { header: "Alerta", width: 30 },
       ];
       ws.getRow(1).font = { bold: true };
@@ -35,8 +35,8 @@ export default function ExportPage() {
         ws.addRow([
           l.fornecedor, l.item_requisitado_id ? skuDe.get(l.item_requisitado_id) ?? "" : "(sem pareamento)", l.descricao_original,
           l.incoterm_original, l.quantidade, l.preco_unitario_original, l.moeda_original,
-          l.frete_rateado_brl, l.seguro_rateado_brl, l.tributos_brl, l.custo_unitario_landed_brl,
-          { formula: `K${r}*E${r}`, result: l.custo_total_landed_brl },
+          l.frete_rateado_brl, l.seguro_rateado_brl, l.ii_brl, l.ipi_brl, l.pis_cofins_brl, l.icms_brl, l.despesas_brl, l.tributos_brl, l.custo_unitario_landed_brl,
+          { formula: `Q${r}*E${r}`, result: l.custo_total_landed_brl },
           l.origem_referencia, l.alerta_divergencia ?? "",
         ]);
       });
@@ -48,14 +48,14 @@ export default function ExportPage() {
       d.fornecedores.forEach((f, i) => {
         const r = rt + 1 + i;
         ws.getCell(`A${r}`).value = f;
-        ws.getCell(`L${r}`).value = { formula: `SUMIF($A$2:$A$${fim},A${r},$L$2:$L$${fim})`, result: d.totais[f] };
+        ws.getCell(`R${r}`).value = { formula: `SUMIF($A$2:$A$${fim},A${r},$R$2:$R$${fim})`, result: d.totais[f] };
       });
       const ultimo = rt + d.fornecedores.length;
       if (d.fornecedores.length) {
         ws.getCell(`A${ultimo + 2}`).value = "Menor TCO total";
-        ws.getCell(`L${ultimo + 2}`).value = { formula: `MIN(L${rt + 1}:L${ultimo})` };
+        ws.getCell(`R${ultimo + 2}`).value = { formula: `MIN(R${rt + 1}:R${ultimo})` };
       }
-      ["F", "H", "I", "J", "K", "L"].forEach((c) => (ws.getColumn(c).numFmt = "#,##0.00"));
+      ["F", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R"].forEach((c) => (ws.getColumn(c).numFmt = "#,##0.00"));
       const buf = await wb.xlsx.writeBuffer();
       const url = URL.createObjectURL(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
       const a = document.createElement("a");

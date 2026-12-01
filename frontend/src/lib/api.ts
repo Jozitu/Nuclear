@@ -7,6 +7,8 @@ export type ItemCreate = components["schemas"]["ItemRequisitadoCreate"];
 export type Proposta = components["schemas"]["PropostaBruta"];
 export type Linha = components["schemas"]["LinhaNormalizada"];
 export type Matriz = components["schemas"]["ProjectMatrixResponse"];
+export type ProjetoUpdate = components["schemas"]["CotacaoProjetoUpdate"];
+export type LinhaUpdate = components["schemas"]["LinhaUpdate"];
 export type UploadResp = components["schemas"]["QuoteUploadResponse"];
 
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
@@ -22,6 +24,7 @@ async function req<T>(path: string, init?: RequestInit): Promise<T> {
     } catch {}
     throw new Error(msg);
   }
+  if (res.status === 204) return undefined as T;
   return res.json() as Promise<T>;
 }
 
@@ -38,8 +41,13 @@ export const api = {
   addItem: (id: string, b: ItemCreate) => req<Item>(`/projects/${id}/items`, json("POST", b)),
   uploadQuote: (id: string, form: FormData) =>
     req<UploadResp>(`/projects/${id}/quotes/upload`, { method: "POST", body: form }),
+  patchLine: (id: string, lineId: string, b: LinhaUpdate) => req<Linha>(`/projects/${id}/lines/${lineId}`, json("PATCH", b)),
+  patchProject: (id: string, b: ProjetoUpdate) => req<Projeto>(`/projects/${id}`, json("PATCH", b)),
+  deleteItem: (id: string, itemId: string) => req<void>(`/projects/${id}/items/${itemId}`, { method: "DELETE" }),
+  deleteQuote: (id: string, qid: string) => req<void>(`/projects/${id}/quotes/${qid}`, { method: "DELETE" }),
+  reprocessQuote: (id: string, qid: string) => req<UploadResp>(`/projects/${id}/quotes/${qid}/reprocess`, { method: "POST" }),
   matrix: (id: string) => req<Matriz>(`/projects/${id}/matrix`),
 };
 
-export const brl = (n: number) =>
-  n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+export const brl = (n: number | null | undefined) =>
+  (n ?? 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });

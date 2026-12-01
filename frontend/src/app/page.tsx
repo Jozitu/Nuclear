@@ -27,6 +27,10 @@ export default function Home() {
         moeda_alvo: "BRL",
         uf_destino: String(f.get("uf")),
         taxa_cambio_usd_brl: Number(f.get("cambio")),
+        taxa_cambio_eur_brl: Number(f.get("eur")),
+        taxa_cambio_cny_brl: Number(f.get("cny")),
+        seguro_pct_padrao: Number(f.get("seguro")) / 100,
+        despesas_aduaneiras_brl: Number(f.get("despesas")),
         modal: String(f.get("modal")) as ProjetoCreate["modal"],
       });
       router.push(`/projects/${p.id}`);
@@ -53,6 +57,12 @@ export default function Home() {
                   <option value="rodoviario">Rodoviário</option>
                 </select>
               </Field>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Câmbio EUR→BRL"><input name="eur" type="number" step="0.0001" min="0.0001" defaultValue="6" required className={inputCls} /></Field>
+              <Field label="Câmbio CNY→BRL"><input name="cny" type="number" step="0.0001" min="0.0001" defaultValue="0.76" required className={inputCls} /></Field>
+              <Field label="Seguro padrão (%)"><input name="seguro" type="number" step="0.01" min="0" defaultValue="0.5" required className={inputCls} /></Field>
+              <Field label="Despesas aduaneiras (R$)"><input name="despesas" type="number" step="0.01" min="0" defaultValue="0" required className={inputCls} /></Field>
             </div>
             <button disabled={busy} className={btnCls}>Criar e continuar</button>
           </form>
