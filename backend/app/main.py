@@ -13,6 +13,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import ALLOWED_ORIGINS
 from app.db import get_connection, init_db
+from app.repository import row_to_item, row_to_linha, row_to_projeto, row_to_proposta
 from app.models import (
     CotacaoProjeto,
     CotacaoProjetoCreate,
@@ -82,7 +83,7 @@ def _fetch_project_or_404(conn, project_id: str) -> CotacaoProjeto:
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Projeto '{project_id}' não encontrado.",
         )
-    return CotacaoProjeto.model_validate(dict(row))
+    return row_to_projeto(row)
 
 
 @app.get("/health", response_model=HealthResponse, tags=["system"])
@@ -134,7 +135,7 @@ def list_projects() -> list[CotacaoProjeto]:
         rows = conn.execute(
             "SELECT * FROM cotacao_projetos ORDER BY created_at DESC"
         ).fetchall()
-    return [CotacaoProjeto.model_validate(dict(r)) for r in rows]
+    return [row_to_projeto(r) for r in rows]
 
 
 @app.get("/projects/{project_id}", response_model=CotacaoProjeto, tags=["projects"])
@@ -179,7 +180,7 @@ def add_requested_item(project_id: str, payload: ItemRequisitadoCreate) -> ItemR
             "SELECT * FROM itens_requisitados WHERE id = ?",
             (item_id,),
         ).fetchone()
-    return ItemRequisitado.model_validate(dict(row))
+    return row_to_item(row)
 
 
 @app.post(
@@ -256,7 +257,7 @@ async def upload_quote(
             (proposta_id,),
         ).fetchone()
 
-    proposta = PropostaBruta.model_validate(dict(row))
+    proposta = row_to_proposta(row)
     return QuoteUploadResponse(
         proposta=proposta,
         linhas_criadas=0,
@@ -274,21 +275,21 @@ def get_project_matrix(project_id: str) -> ProjectMatrixResponse:
     with get_connection() as conn:
         projeto = _fetch_project_or_404(conn, project_id)
         itens = [
-            ItemRequisitado.model_validate(dict(r))
+            row_to_item(r)
             for r in conn.execute(
                 "SELECT * FROM itens_requisitados WHERE projeto_id = ? ORDER BY created_at ASC",
                 (project_id,),
             ).fetchall()
         ]
         propostas = [
-            PropostaBruta.model_validate(dict(r))
+            row_to_proposta(r)
             for r in conn.execute(
                 "SELECT * FROM propostas_brutas WHERE projeto_id = ? ORDER BY created_at DESC",
                 (project_id,),
             ).fetchall()
         ]
         linhas = [
-            LinhaNormalizada.model_validate(dict(r))
+            row_to_linha(r)
             for r in conn.execute(
                 "SELECT * FROM linhas_normalizadas WHERE projeto_id = ? ORDER BY custo_total_landed_brl ASC",
                 (project_id,),
