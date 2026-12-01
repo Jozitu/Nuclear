@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import re
 import unicodedata
+import warnings
 from decimal import Decimal
 from io import BytesIO
 
@@ -31,6 +33,9 @@ _HEADER_KEYWORDS: dict[str, tuple[str, ...]] = {
     "pn": (
         "part no",
         "part number",
+        "item no",
+        "item code",
+        "art no",
         "p/n",
         "pn",
         "model",
@@ -44,11 +49,13 @@ _HEADER_KEYWORDS: dict[str, tuple[str, ...]] = {
     ),
     "qty": ("qty", "quantity", "quantidade", "qtd", "数量"),
     "unit": ("unit", "unidade", "un", "uom", "单位"),
-    "price_exact": ("unit price", "preco unit", "valor unit", "单价"),
-    "price": ("price", "preco", "价格"),
+    "price_exact": ("unit price", "unit cost", "preco unit", "valor unit", "单价"),
+    "price": ("price", "preco", "valor", "价格"),
     "amount": ("amount", "total", "valor total", "金额", "总价"),
     "ncm": ("ncm", "hs code", "hs", "海关编码"),
 }
+
+_INCOTERM_PRICE_COL_RE = re.compile(r"^(?:exw|fca|fob|cfr|cpt|cif|cip|dap|ddp)\b")
 
 
 def _norm_header(val: object) -> str:
@@ -79,6 +86,8 @@ def _match_column(cell_norm: str) -> str | None:
     for kw in _HEADER_KEYWORDS["price"]:
         if kw in cell_norm:
             return "price"
+    if _INCOTERM_PRICE_COL_RE.match(cell_norm) and "incoterm" not in cell_norm:
+        return "price"
     for field in ("ncm", "pn", "qty", "unit", "desc"):
         for kw in _HEADER_KEYWORDS[field]:
             if kw in cell_norm:
@@ -122,11 +131,17 @@ def extract_xlsx(data: bytes) -> ExtractionResult:
     if not data:
         return ExtractionResult(erro="Arquivo XLSX vazio.")
 
-    try:
-        wb = openpyxl.load_workbook(BytesIO(data), data_only=True, read_only=True)
-    except Exception as exc:
-        return ExtractionResult(erro=f"Não foi possível abrir o arquivo XLSX: {exc}")
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", UserWarning)
+        try:
+            wb = openpyxl.load_workbook(BytesIO(data), data_only=True, read_only=True)
+        except Exception as exc:
+            return ExtractionResult(erro=f"Não foi possível abrir o arquivo XLSX: {exc}")
 
+        return _extract_from_workbook(wb)
+
+
+def _extract_from_workbook(wb: openpyxl.Workbook) -> ExtractionResult:
     linhas: list[ExtractedLine] = []
     avisos: list[str] = []
     moeda_doc: str | None = None

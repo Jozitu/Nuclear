@@ -63,3 +63,21 @@ def test_extract_xls_legacy_rejected() -> None:
     res = HeuristicExtractor().extract(origem_tipo="xlsx", data=b"legacy", filename="old.xls")
     assert res.erro is not None
     assert ".xls" in res.erro
+
+
+def test_extract_xlsx_incoterm_price_column_and_subheader() -> None:
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "PriceList"
+    ws.append(["ACME TOOLS LTD"])
+    ws.append(["ITEM NO.", "DESCRIPTION", "FOB NINGBO", "QTY"])
+    ws.append([None, None, None, "CTN"])
+    ws.append(["TL-100", "Laser Distance Meter 100m", 14.40, 50])
+
+    res = extract_xlsx(_wb_bytes(wb))
+    assert res.erro is None
+    assert res.incoterm_detectado == "FOB"
+    assert len(res.linhas) == 1
+    assert res.linhas[0].part_number == "TL-100"
+    assert res.linhas[0].preco_unitario == Decimal("14.40")
+    assert res.linhas[0].quantidade == Decimal("50")
