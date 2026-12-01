@@ -50,7 +50,7 @@ _HEADER_KEYWORDS: dict[str, tuple[str, ...]] = {
     "qty": ("qty", "quantity", "quantidade", "qtd", "数量"),
     "unit": ("unit", "unidade", "un", "uom", "单位"),
     "price_exact": ("unit price", "unit cost", "preco unit", "valor unit", "单价"),
-    "price": ("price", "preco", "valor", "价格"),
+    "price": ("price", "preco", "价格"),
     "amount": ("amount", "total", "valor total", "金额", "总价"),
     "ncm": ("ncm", "hs code", "hs", "海关编码"),
 }
