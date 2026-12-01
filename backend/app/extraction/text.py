@@ -69,8 +69,10 @@ def parse_text_lines(text: str, ref_prefix: str = "texto") -> ExtractionResult:
 
         qty_val = None
         unit_str = "un"
-        qty_match = _QTY_UNIT_RE.search(rest)
-        if qty_match:
+        matches = list(_QTY_UNIT_RE.finditer(rest))
+        if matches:
+            before_price = [m for m in matches if m.start() < price_span[0]]
+            qty_match = before_price[-1] if before_price else matches[0]
             qty_val = parse_decimal(qty_match.group(1))
             unit_str = qty_match.group(2)
             rest = (rest[: qty_match.start()] + " " + rest[qty_match.end() :]).strip()

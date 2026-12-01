@@ -30,3 +30,14 @@ Qualquer dúvida me avise."""
     assert res.linhas[2].unidade == "pcs"
     assert res.linhas[2].preco_unitario == Decimal("18.50")
     assert res.linhas[2].origem_referencia == "texto:l4"
+
+
+def test_parse_text_prefers_quantity_closest_before_price() -> None:
+    res = parse_text_lines(
+        "PN-6FO-80 Cabo Optico ADSS 80m 6FO 2000m USD 0.42/m FOB",
+        ref_prefix="texto",
+    )
+    assert len(res.linhas) == 1
+    assert res.linhas[0].quantidade == Decimal("2000")
+    assert res.linhas[0].unidade == "m"
+    assert "80m" in res.linhas[0].descricao

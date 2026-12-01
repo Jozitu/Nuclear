@@ -224,3 +224,31 @@ def test_ddp_ncm_fallback_xls_aliases_and_late_item_rematch(client: TestClient) 
         },
     )
     assert bad_incoterm.status_code == 400
+
+
+def test_quantity_divergence_alert_no_scientific_notation(client: TestClient) -> None:
+    proj = client.post("/projects", json={"nome": "Alerta Sem Notacao"}).json()
+    pid = proj["id"]
+    client.post(
+        f"/projects/{pid}/items",
+        json={
+            "codigo_sku": "ADSS-80",
+            "descricao": "Cabo Optico ADSS 80m",
+            "quantidade": 2000,
+            "unidade": "m",
+        },
+    )
+    up = client.post(
+        f"/projects/{pid}/quotes/upload",
+        data={
+            "fornecedor": "Forn",
+            "moeda_original": "USD",
+            "incoterm": "CIF",
+            "raw_text": "Cabo Optico ADSS 80m 1000m USD 0.50/m CIF",
+        },
+    )
+    assert up.status_code == 201
+    mat = client.get(f"/projects/{pid}/matrix").json()
+    alertas = mat["linhas"][0]["alertas"]
+    assert any("1000 m" in a and "2000 m" in a for a in alertas), alertas
+    assert not any("E+" in a for a in alertas), alertas

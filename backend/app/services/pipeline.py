@@ -17,7 +17,7 @@ from app.services.fx import converter_para_brl, taxa_para_brl
 from app.services.incoterms import ajustar_por_incoterm
 from app.services.landed_cost import calcular_landed_cost
 from app.services.matching import parear
-from app.services.parsing import normalize_currency, normalize_incoterm
+from app.services.parsing import format_decimal_plain, normalize_currency, normalize_incoterm
 from app.services.taxes import calcular_afrmm, resolver_aliquotas
 from app.services.units import fator_unidade, mesma_dimensao, normalizar_unidade
 from app.storage import ler_upload
@@ -247,8 +247,8 @@ def recalcular_proposta(
                 unidade_norm = unit_item_base
                 if qtd_ofertada_base != qtd_item_base:
                     line_alertas.append(
-                        f"quantidade ofertada ({qtd_ofertada_base.normalize()} {unit_ofertada_base}) "
-                        f"diverge da requisitada ({qtd_item_base.normalize()} {unit_item_base})"
+                        f"quantidade ofertada ({format_decimal_plain(qtd_ofertada_base)} {unit_ofertada_base}) "
+                        f"diverge da requisitada ({format_decimal_plain(qtd_item_base)} {unit_item_base})"
                     )
             else:
                 qtd_comparavel = qtd_ofertada_base

@@ -46,3 +46,15 @@ def test_incoterm_cif_e_ddp() -> None:
     )
     assert ddp.tributos_inclusos is True
     assert any("DDP" in a for a in ddp.alertas)
+
+
+def test_seguro_estimado_sem_notacao_cientifica() -> None:
+    ajuste = ajustar_por_incoterm(
+        "FOB",
+        valor_mercadoria_brl=Decimal("1000.00"),
+        frete_brl=Decimal("100.00"),
+        seguro_brl=None,
+        custos_origem_brl=None,
+        seguro_pct_padrao=Decimal("0.10"),
+    )
+    assert "seguro estimado (10%)" in ajuste.alertas

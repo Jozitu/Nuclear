@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from decimal import Decimal, ROUND_HALF_UP
 
-from app.services.parsing import normalize_incoterm
+from app.services.parsing import format_decimal_plain, normalize_incoterm
 
 CENT = Decimal("0.01")
 
@@ -45,7 +45,7 @@ def ajustar_por_incoterm(
         if seguro_brl is not None:
             return _round_brl(seguro_brl)
         estimado = _round_brl(Decimal(str(valor_mercadoria_brl)) * Decimal(str(seguro_pct_padrao)))
-        pct_display = (Decimal(str(seguro_pct_padrao)) * Decimal("100")).normalize()
+        pct_display = format_decimal_plain(Decimal(str(seguro_pct_padrao)) * Decimal("100"))
         alertas.append(f"seguro estimado ({pct_display}%)")
         return estimado
 
