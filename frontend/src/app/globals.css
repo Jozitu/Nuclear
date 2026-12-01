@@ -1,26 +1,158 @@
 @import "tailwindcss";
 
+/* ── Tokens de design (tema claro) ─────────────────────────────── */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --bg: #f3f5f8;
+  --surface: #ffffff;
+  --surface-2: #eef1f5;
+  --line: #d5dae2;
+  --line-strong: #b5bdca;
+  --fg: #0f1722;
+  --muted: #526071;
+  --accent: #0a58b5;
+  --accent-hover: #084a9a;
+  --accent-soft: #e3eefb;
+  --accent-fg: #ffffff;
+  --ring: #2f80ed;
+
+  --ok: #0d6b3a;
+  --ok-bg: #e2f5ea;
+  --ok-line: #9fd8b6;
+  --warn: #8a4b00;
+  --warn-bg: #fff3d6;
+  --warn-line: #f0cf85;
+  --danger: #a4161a;
+  --danger-bg: #fde8e8;
+  --danger-line: #f0aaaa;
+  --info: #0a58b5;
+  --info-bg: #e3eefb;
+  --info-line: #a9c9f1;
+
+  --shadow: 0 1px 2px rgb(15 23 34 / 0.06), 0 1px 3px rgb(15 23 34 / 0.05);
+  --shadow-lg: 0 10px 30px rgb(15 23 34 / 0.18);
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
+/* ── Tema escuro ───────────────────────────────────────────────── */
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    --bg: #0c1117;
+    --surface: #141b24;
+    --surface-2: #1b2430;
+    --line: #2a3441;
+    --line-strong: #3d4a5b;
+    --fg: #e8edf3;
+    --muted: #9aa6b6;
+    --accent: #4b9bff;
+    --accent-hover: #72b0ff;
+    --accent-soft: #14283f;
+    --accent-fg: #06101c;
+    --ring: #6aaeff;
+
+    --ok: #5fd48f;
+    --ok-bg: #0f2a1b;
+    --ok-line: #1e5a38;
+    --warn: #f2bf62;
+    --warn-bg: #2d2108;
+    --warn-line: #6a4d12;
+    --danger: #ff8b8b;
+    --danger-bg: #331416;
+    --danger-line: #7a2a2d;
+    --info: #7db6ff;
+    --info-bg: #11263d;
+    --info-line: #28548a;
+
+    --shadow: 0 1px 2px rgb(0 0 0 / 0.4);
+    --shadow-lg: 0 10px 30px rgb(0 0 0 / 0.55);
   }
 }
 
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-fg: var(--accent-fg);
+  --color-ok: var(--ok);
+  --color-ok-bg: var(--ok-bg);
+  --color-ok-line: var(--ok-line);
+  --color-warn: var(--warn);
+  --color-warn-bg: var(--warn-bg);
+  --color-warn-line: var(--warn-line);
+  --color-danger: var(--danger);
+  --color-danger-bg: var(--danger-bg);
+  --color-danger-line: var(--danger-line);
+  --color-info: var(--info);
+  --color-info-bg: var(--info-bg);
+  --color-info-line: var(--info-line);
+  --font-sans: var(--font-geist-sans), "Segoe UI", system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --shadow-card: var(--shadow);
+  --shadow-drawer: var(--shadow-lg);
+}
+
+html {
+  color-scheme: light dark;
+}
+
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.5;
+  font-feature-settings: "cv11", "ss01";
+}
+
+/* Números e moedas alinhados em colunas */
+table,
+input[type="number"],
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Foco nítido e consistente */
+:where(a, button, input, select, textarea, summary):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--muted);
+  opacity: 0.7;
+}
+
+input[type="file"]::file-selector-button {
+  margin-right: 0.75rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 0.25rem;
+  background: var(--surface-2);
+  color: var(--fg);
+  padding: 0.25rem 0.75rem;
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+
+@keyframes drawer-in {
+  from { transform: translateX(24px); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
+
+.drawer-in {
+  animation: drawer-in 160ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drawer-in { animation: none; }
 }

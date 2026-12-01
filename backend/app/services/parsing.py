@@ -124,3 +124,11 @@ def detect_incoterm(text: str | None) -> str | None:
         return None
     match = _INCOTERM_RE.search(text)
     return match.group(1).upper() if match else None
+
+
+def format_decimal_plain(value: Decimal) -> str:
+    """Format Decimal without scientific notation or trailing fractional zeros."""
+    text = format(value, "f")
+    if "." in text:
+        text = text.rstrip("0").rstrip(".")
+    return text or "0"

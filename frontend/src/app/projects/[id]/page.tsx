@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { api, brl, type Matriz, type Projeto, type ProjetoUpdate } from "@/lib/api";
-import { Card, ErrorBox, Field, Shell, btnCls, btnGhost, inputCls } from "@/components/ui";
+import { Badge, Card, Empty, ErrorBox, Field, Notice, Shell, btnCls, btnDanger, btnGhost, btnLink, inputCls, type Tone } from "@/components/ui";
 
 const INCOTERMS = ["EXW", "FCA", "FOB", "CFR", "CIF", "CPT", "CIP", "DAP", "DDP"];
 const MODAIS = ["maritimo", "aereo", "rodoviario"];
@@ -15,11 +15,7 @@ const numOrNull = (v: FormDataEntryValue | null) => {
   return s === "" ? null : Number(s);
 };
 
-const STATUS_CLS: Record<string, string> = {
-  extraida: "bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-300",
-  erro: "bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300",
-  recebida: "bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300",
-};
+const STATUS_TONE: Record<string, Tone> = { extraida: "ok", erro: "danger", recebida: "neutral" };
 
 function ParametrosCard({ projeto, onSaved, onError }: { projeto: Projeto; onSaved: (msg: string) => void; onError: (msg: string) => void }) {
   const [busy, setBusy] = useState(false);
@@ -47,19 +43,21 @@ function ParametrosCard({ projeto, onSaved, onError }: { projeto: Projeto; onSav
   }
 
   return (
-    <Card title="Parâmetros do projeto">
-      <form onSubmit={salvar} className="grid grid-cols-2 gap-3">
-        <div className="col-span-2"><Field label="Nome"><input name="nome" required maxLength={200} defaultValue={projeto.nome} className={inputCls} /></Field></div>
-        <Field label="Câmbio USD→BRL"><input name="usd" type="number" step="any" min="0" required defaultValue={projeto.taxa_cambio_usd_brl} className={inputCls} /></Field>
-        <Field label="Câmbio EUR→BRL"><input name="eur" type="number" step="any" min="0" defaultValue={projeto.taxa_cambio_eur_brl} className={inputCls} /></Field>
-        <Field label="Câmbio CNY→BRL"><input name="cny" type="number" step="any" min="0" defaultValue={projeto.taxa_cambio_cny_brl} className={inputCls} /></Field>
+    <Card title="Parâmetros do projeto" description="Alterações recalculam o Landed Cost de todas as propostas.">
+      <form onSubmit={salvar} className="grid gap-x-4 gap-y-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="sm:col-span-2"><Field label="Nome"><input name="nome" required maxLength={200} defaultValue={projeto.nome} className={inputCls} /></Field></div>
         <Field label="UF de destino"><input name="uf" required maxLength={2} minLength={2} defaultValue={projeto.uf_destino} className={`${inputCls} uppercase`} /></Field>
         <Field label="Modal">
           <select name="modal" defaultValue={projeto.modal} className={inputCls}>{MODAIS.map((t) => <option key={t}>{t}</option>)}</select>
         </Field>
+        <Field label="Câmbio USD→BRL"><input name="usd" type="number" step="any" min="0" required defaultValue={projeto.taxa_cambio_usd_brl} className={inputCls} /></Field>
+        <Field label="Câmbio EUR→BRL"><input name="eur" type="number" step="any" min="0" defaultValue={projeto.taxa_cambio_eur_brl} className={inputCls} /></Field>
+        <Field label="Câmbio CNY→BRL"><input name="cny" type="number" step="any" min="0" defaultValue={projeto.taxa_cambio_cny_brl} className={inputCls} /></Field>
         <Field label="Seguro padrão (%)"><input name="seguro" type="number" step="any" min="0" max="100" defaultValue={+(projeto.seguro_pct_padrao * 100).toFixed(4)} className={inputCls} /></Field>
-        <div className="col-span-2"><Field label="Despesas aduaneiras (R$)"><input name="despesas" type="number" step="any" min="0" defaultValue={projeto.despesas_aduaneiras_brl} className={inputCls} /></Field></div>
-        <button disabled={busy} className={`${btnCls} col-span-2`}>{busy ? "Salvando…" : "Salvar parâmetros"}</button>
+        <div className="sm:col-span-2"><Field label="Despesas aduaneiras (R$)"><input name="despesas" type="number" step="any" min="0" defaultValue={projeto.despesas_aduaneiras_brl} className={inputCls} /></Field></div>
+        <div className="flex items-end sm:col-span-2">
+          <button disabled={busy} className={`${btnCls} w-full sm:w-auto`}>{busy ? "Salvando…" : "Salvar parâmetros"}</button>
+        </div>
       </form>
     </Card>
   );
@@ -149,20 +147,20 @@ export default function UploadPage() {
 
   return (
     <Shell
-      title={m ? `Upload e Parâmetros — ${m.projeto.nome}` : "Upload e Parâmetros"}
+      title={m ? m.projeto.nome : "Upload e Parâmetros"}
+      subtitle={m && (
+        <span className="num">
+          USD {m.projeto.taxa_cambio_usd_brl} · EUR {m.projeto.taxa_cambio_eur_brl} · CNY {m.projeto.taxa_cambio_cny_brl} · UF {m.projeto.uf_destino} · Modal {m.projeto.modal} · {m.propostas.length} proposta(s)
+        </span>
+      )}
       back={{ href: "/", label: "Projetos" }}
       actions={<Link href={`/projects/${id}/matrix`} className={btnCls}>Ver matriz comparativa →</Link>}
     >
       <ErrorBox msg={erro} />
-      {ok && <p className="mb-3 rounded bg-green-50 p-3 text-sm text-green-700 dark:bg-green-950 dark:text-green-300">{ok}</p>}
-      {m && (
-        <p className="mb-4 text-sm text-zinc-600 dark:text-zinc-400">
-          USD {m.projeto.taxa_cambio_usd_brl} · EUR {m.projeto.taxa_cambio_eur_brl} · CNY {m.projeto.taxa_cambio_cny_brl} · UF {m.projeto.uf_destino} · Modal {m.projeto.modal} · {m.propostas.length} proposta(s)
-        </p>
-      )}
-      <div className="grid gap-6 md:grid-cols-2">
+      {ok && <Notice tone="ok">{ok}</Notice>}
+      <div className="grid gap-6 lg:grid-cols-2">
         {m && (
-          <div className="md:col-span-2">
+          <div className="lg:col-span-2">
             <ParametrosCard
               key={JSON.stringify(m.projeto)}
               projeto={m.projeto}
@@ -171,7 +169,7 @@ export default function UploadPage() {
             />
           </div>
         )}
-        <Card title="1. Itens requisitados">
+        <Card title="1. Itens requisitados" description="O que você precisa comprar; as linhas das cotações são pareadas a estes itens." aside={m && <Badge>{m.itens.length}</Badge>}>
           <form onSubmit={addItem} className="grid grid-cols-2 gap-3">
             <Field label="SKU"><input name="sku" required className={inputCls} /></Field>
             <Field label="Part number"><input name="pn" className={inputCls} /></Field>
@@ -181,23 +179,26 @@ export default function UploadPage() {
               <Field label="Qtd"><input name="qtd" type="number" step="any" min="0" required className={inputCls} /></Field>
               <Field label="Un."><input name="un" defaultValue="UN" className={inputCls} /></Field>
             </div>
-            <button className={`${btnGhost} col-span-2`}>Adicionar item</button>
+            <button className={`${btnGhost} col-span-2`}>+ Adicionar item</button>
           </form>
           {m && m.itens.length > 0 && (
-            <ul className="mt-4 divide-y divide-zinc-200 text-sm dark:divide-zinc-800">
+            <ul className="mt-4 divide-y divide-line rounded-md border border-line text-sm">
               {m.itens.map((i) => (
-                <li key={i.id} className="flex items-center justify-between gap-2 py-1.5">
-                  <span>{i.codigo_sku} — {i.descricao} <span className="text-zinc-500">({i.quantidade} {i.unidade})</span></span>
-                  <button onClick={() => removerItem(i.id, i.codigo_sku)} aria-label={`Excluir item ${i.codigo_sku}`} className="text-xs text-red-600 hover:underline">Excluir</button>
+                <li key={i.id} className="flex items-center justify-between gap-2 px-3 py-2">
+                  <span className="min-w-0">
+                    <span className="font-semibold">{i.codigo_sku}</span> <span className="text-muted">— {i.descricao}</span>
+                    <span className="num ml-1 text-xs text-muted">({i.quantidade} {i.unidade})</span>
+                  </span>
+                  <button onClick={() => removerItem(i.id, i.codigo_sku)} aria-label={`Excluir item ${i.codigo_sku}`} className={btnDanger}>Excluir</button>
                 </li>
               ))}
             </ul>
           )}
         </Card>
-        <Card title="2. Enviar cotação de fornecedor">
+        <Card title="2. Enviar cotação de fornecedor" description="PDF, planilha ou texto colado de WhatsApp/e-mail.">
           <form onSubmit={enviar} className="space-y-3">
-            <Field label="Fornecedor"><input name="fornecedor" required className={inputCls} /></Field>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-3 gap-3">
+              <div className="col-span-3 sm:col-span-1"><Field label="Fornecedor"><input name="fornecedor" required className={inputCls} /></Field></div>
               <Field label="Moeda">
                 <input name="moeda_original" defaultValue="USD" list="moedas" maxLength={3} className={`${inputCls} uppercase`} />
                 <datalist id="moedas">{MOEDAS.map((c) => <option key={c} value={c} />)}</datalist>
@@ -206,51 +207,57 @@ export default function UploadPage() {
                 <select name="incoterm" defaultValue="FOB" className={inputCls}>{INCOTERMS.map((t) => <option key={t}>{t}</option>)}</select>
               </Field>
             </div>
-            <div className="grid grid-cols-2 gap-3">
-              <Field label="Frete internacional (moeda da cotação)"><input name="frete_internacional" type="number" step="any" min="0" className={inputCls} /></Field>
-              <Field label="Seguro (moeda da cotação)"><input name="seguro" type="number" step="any" min="0" className={inputCls} /></Field>
-              <Field label="Custos de origem (moeda da cotação)"><input name="custos_origem" type="number" step="any" min="0" className={inputCls} /></Field>
-              <Field label="Desconto global (%)"><input name="desconto_global_pct" type="number" step="any" min="0" max="100" className={inputCls} /></Field>
-            </div>
+            <fieldset className="rounded-md border border-line p-3">
+              <legend className="px-1 text-[11px] font-semibold uppercase tracking-wider text-muted">Custos da cotação (moeda da cotação)</legend>
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <Field label="Frete internacional"><input name="frete_internacional" type="number" step="any" min="0" className={inputCls} /></Field>
+                <Field label="Seguro"><input name="seguro" type="number" step="any" min="0" className={inputCls} /></Field>
+                <Field label="Custos de origem"><input name="custos_origem" type="number" step="any" min="0" className={inputCls} /></Field>
+                <Field label="Desconto global (%)"><input name="desconto_global_pct" type="number" step="any" min="0" max="100" className={inputCls} /></Field>
+              </div>
+            </fieldset>
             <Field label="Arquivo (PDF ou .xlsx)"><input name="file" type="file" accept=".pdf,.xlsx,.xls" className={inputCls} /></Field>
-            <Field label="…ou texto colado (WhatsApp / e-mail)"><textarea name="raw_text" rows={5} className={inputCls} /></Field>
+            <Field label="…ou texto colado (WhatsApp / e-mail)"><textarea name="raw_text" rows={4} className={inputCls} /></Field>
             <button disabled={busy} className={btnCls}>{busy ? "Processando…" : "Enviar cotação"}</button>
           </form>
         </Card>
         {m && (
-          <div className="md:col-span-2">
-            <Card title={`3. Propostas enviadas (${m.propostas.length})`}>
+          <div className="lg:col-span-2">
+            <Card title="3. Propostas enviadas" aside={<Badge>{m.propostas.length}</Badge>}>
               {m.propostas.length === 0 ? (
-                <p className="text-sm text-zinc-500">Nenhuma proposta enviada ainda.</p>
+                <Empty>Nenhuma proposta enviada ainda.</Empty>
               ) : (
-                <ul className="divide-y divide-zinc-200 text-sm dark:divide-zinc-800">
+                <ul className="space-y-3 text-sm">
                   {m.propostas.map((p) => {
                     const ls = linhasPorProposta(p.id);
                     const revisao = ls.filter((l) => l.revisao_necessaria).length;
                     return (
-                      <li key={p.id} className="space-y-1 py-3">
+                      <li key={p.id} className="space-y-2 rounded-md border border-line bg-bg/50 p-3">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-medium">{p.fornecedor}</span>
-                            <span className={`rounded px-2 py-0.5 text-xs ${STATUS_CLS[p.status_extracao] ?? STATUS_CLS.recebida}`}>{p.status_extracao}</span>
-                            <span className="text-zinc-500">{p.moeda_original} · {p.incoterm} · {p.origem_tipo}{p.nome_arquivo ? ` · ${p.nome_arquivo}` : ""} · {ls.length} linha(s){revisao ? ` (${revisao} p/ revisão)` : ""}</span>
+                            <span className="font-semibold">{p.fornecedor}</span>
+                            <Badge tone={STATUS_TONE[p.status_extracao] ?? "neutral"}>{p.status_extracao}</Badge>
+                            <Badge tone="info">{p.incoterm}</Badge>
+                            <Badge>{p.moeda_original}</Badge>
+                            {revisao > 0 && <Badge tone="danger">{revisao} p/ revisão</Badge>}
+                            <span className="text-xs text-muted">{p.origem_tipo}{p.nome_arquivo ? ` · ${p.nome_arquivo}` : ""} · {ls.length} linha(s)</span>
                           </div>
-                          <div className="flex gap-3">
-                            <button disabled={acao === p.id} onClick={() => reprocessar(p.id)} className="text-blue-600 hover:underline disabled:opacity-50">{acao === p.id ? "…" : "Reprocessar"}</button>
-                            <button disabled={acao === p.id} onClick={() => excluir(p.id, p.fornecedor)} className="text-red-600 hover:underline disabled:opacity-50">Excluir</button>
+                          <div className="flex gap-1">
+                            <button disabled={acao === p.id} onClick={() => reprocessar(p.id)} className={btnLink}>{acao === p.id ? "…" : "Reprocessar"}</button>
+                            <button disabled={acao === p.id} onClick={() => excluir(p.id, p.fornecedor)} className={btnDanger}>Excluir</button>
                           </div>
                         </div>
                         {(p.frete_internacional != null || p.seguro != null || p.custos_origem != null || p.desconto_global_pct > 0) && (
-                          <div className="text-xs text-zinc-500">
+                          <div className="num text-xs text-muted">
                             {p.frete_internacional != null && <>Frete: {p.frete_internacional} · </>}
                             {p.seguro != null && <>Seguro: {p.seguro} · </>}
                             {p.custos_origem != null && <>Custos de origem: {p.custos_origem} · </>}
                             {p.desconto_global_pct > 0 && <>Desconto: {+(p.desconto_global_pct * 100).toFixed(2)}%</>}
                           </div>
                         )}
-                        {p.erro_extracao && <p role="alert" className="rounded bg-red-50 p-2 text-xs text-red-700 dark:bg-red-950 dark:text-red-300">{p.erro_extracao}</p>}
+                        {p.erro_extracao && <p role="alert" className="rounded border border-danger-line bg-danger-bg p-2 text-xs text-danger">{p.erro_extracao}</p>}
                         {(p.avisos ?? []).length > 0 && (
-                          <ul className="rounded bg-amber-50 p-2 text-xs text-amber-800 dark:bg-amber-950 dark:text-amber-300">
+                          <ul className="space-y-0.5 rounded border border-warn-line bg-warn-bg p-2 text-xs text-warn">
                             {(p.avisos ?? []).map((a, i) => <li key={i}>⚠ {a}</li>)}
                           </ul>
                         )}
@@ -259,7 +266,7 @@ export default function UploadPage() {
                   })}
                 </ul>
               )}
-              {m.propostas.length > 0 && <p className="mt-3 text-xs text-zinc-500">Total landed (melhor por item): {brl((m.resumo ?? []).reduce((s, r) => s + (r.menor_custo_total_brl ?? 0), 0))}</p>}
+              {m.propostas.length > 0 && <p className="num mt-4 text-right text-sm text-muted">Total landed (melhor por item): <strong className="text-fg">{brl((m.resumo ?? []).reduce((s, r) => s + (r.menor_custo_total_brl ?? 0), 0))}</strong></p>}
             </Card>
           </div>
         )}
@@ -267,4 +274,3 @@ export default function UploadPage() {
     </Shell>
   );
 }
-
