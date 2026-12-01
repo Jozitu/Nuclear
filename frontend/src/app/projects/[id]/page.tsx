@@ -1,12 +1,69 @@
-"use client";
+﻿"use client";
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import { api, type Matriz } from "@/lib/api";
+import { api, brl, type Matriz, type Projeto, type ProjetoUpdate } from "@/lib/api";
 import { Card, ErrorBox, Field, Shell, btnCls, btnGhost, inputCls } from "@/components/ui";
 
 const INCOTERMS = ["EXW", "FCA", "FOB", "CFR", "CIF", "CPT", "CIP", "DAP", "DDP"];
+const MODAIS = ["maritimo", "aereo", "rodoviario"];
+const MOEDAS = ["USD", "EUR", "CNY", "BRL"];
+
+const numOrNull = (v: FormDataEntryValue | null) => {
+  const s = String(v ?? "").trim().replace(",", ".");
+  return s === "" ? null : Number(s);
+};
+
+const STATUS_CLS: Record<string, string> = {
+  extraida: "bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-300",
+  erro: "bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300",
+  recebida: "bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300",
+};
+
+function ParametrosCard({ projeto, onSaved, onError }: { projeto: Projeto; onSaved: (msg: string) => void; onError: (msg: string) => void }) {
+  const [busy, setBusy] = useState(false);
+
+  async function salvar(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    const seguroPct = numOrNull(f.get("seguro"));
+    const body: ProjetoUpdate = {
+      nome: String(f.get("nome") ?? "").trim() || undefined,
+      uf_destino: String(f.get("uf") ?? "").trim().toUpperCase() || undefined,
+      modal: (String(f.get("modal")) as ProjetoUpdate["modal"]) || undefined,
+      taxa_cambio_usd_brl: numOrNull(f.get("usd")) ?? undefined,
+      taxa_cambio_eur_brl: numOrNull(f.get("eur")) ?? undefined,
+      taxa_cambio_cny_brl: numOrNull(f.get("cny")) ?? undefined,
+      seguro_pct_padrao: seguroPct === null ? undefined : seguroPct / 100,
+      despesas_aduaneiras_brl: numOrNull(f.get("despesas")) ?? undefined,
+    };
+    setBusy(true);
+    try {
+      await api.updateProject(projeto.id, body);
+      onSaved("Parâmetros atualizados; o projeto foi recalculado.");
+    } catch (err) { onError((err as Error).message); }
+    setBusy(false);
+  }
+
+  return (
+    <Card title="Parâmetros do projeto">
+      <form onSubmit={salvar} className="grid grid-cols-2 gap-3">
+        <div className="col-span-2"><Field label="Nome"><input name="nome" required maxLength={200} defaultValue={projeto.nome} className={inputCls} /></Field></div>
+        <Field label="Câmbio USD→BRL"><input name="usd" type="number" step="any" min="0" required defaultValue={projeto.taxa_cambio_usd_brl} className={inputCls} /></Field>
+        <Field label="Câmbio EUR→BRL"><input name="eur" type="number" step="any" min="0" defaultValue={projeto.taxa_cambio_eur_brl} className={inputCls} /></Field>
+        <Field label="Câmbio CNY→BRL"><input name="cny" type="number" step="any" min="0" defaultValue={projeto.taxa_cambio_cny_brl} className={inputCls} /></Field>
+        <Field label="UF de destino"><input name="uf" required maxLength={2} minLength={2} defaultValue={projeto.uf_destino} className={`${inputCls} uppercase`} /></Field>
+        <Field label="Modal">
+          <select name="modal" defaultValue={projeto.modal} className={inputCls}>{MODAIS.map((t) => <option key={t}>{t}</option>)}</select>
+        </Field>
+        <Field label="Seguro padrão (%)"><input name="seguro" type="number" step="any" min="0" max="100" defaultValue={+(projeto.seguro_pct_padrao * 100).toFixed(4)} className={inputCls} /></Field>
+        <div className="col-span-2"><Field label="Despesas aduaneiras (R$)"><input name="despesas" type="number" step="any" min="0" defaultValue={projeto.despesas_aduaneiras_brl} className={inputCls} /></Field></div>
+        <button disabled={busy} className={`${btnCls} col-span-2`}>{busy ? "Salvando…" : "Salvar parâmetros"}</button>
+      </form>
+    </Card>
+  );
+}
 
 export default function UploadPage() {
   const { id } = useParams<{ id: string }>();
@@ -14,6 +71,7 @@ export default function UploadPage() {
   const [erro, setErro] = useState<string | null>(null);
   const [ok, setOk] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [acao, setAcao] = useState<string | null>(null);
 
   const load = useCallback(() => api.matrix(id).then(setM).catch((e) => setErro(e.message)), [id]);
   useEffect(() => { load(); }, [load]);
@@ -37,6 +95,13 @@ export default function UploadPage() {
     } catch (e) { setErro((e as Error).message); }
   }
 
+  async function removerItem(itemId: string, sku: string) {
+    if (!window.confirm(`Excluir o item ${sku}? O pareamento automático será refeito.`)) return;
+    setErro(null); setOk(null);
+    try { await api.deleteItem(id, itemId); setOk(`Item ${sku} excluído.`); load(); }
+    catch (e) { setErro((e as Error).message); }
+  }
+
   async function enviar(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = e.currentTarget;
@@ -44,15 +109,43 @@ export default function UploadPage() {
     if (!(fd.get("file") as File)?.size) fd.delete("file");
     if (!fd.get("raw_text")) fd.delete("raw_text");
     if (!fd.has("file") && !fd.has("raw_text")) { setErro("Envie um arquivo (PDF/XLSX) ou cole o texto da cotação."); return; }
+    for (const k of ["frete_internacional", "seguro", "custos_origem"]) {
+      const v = String(fd.get(k) ?? "").trim().replace(",", ".");
+      if (v === "") fd.delete(k); else fd.set(k, v);
+    }
+    const desc = numOrNull(fd.get("desconto_global_pct"));
+    if (desc === null) fd.delete("desconto_global_pct");
+    else if (desc < 0 || desc > 100) { setErro("Desconto global deve estar entre 0 e 100%."); return; }
+    else fd.set("desconto_global_pct", String(desc / 100));
     setBusy(true); setErro(null); setOk(null);
     try {
       const r = await api.uploadQuote(id, fd);
-      setOk(`${r.mensagem} (${r.linhas_criadas} linhas)`);
+      setOk(`${r.mensagem} (${r.linhas_criadas} linhas${r.linhas_revisao ? `, ${r.linhas_revisao} para revisão` : ""})${r.avisos?.length ? ` — ${r.avisos.join("; ")}` : ""}`);
       form.reset();
       load();
     } catch (e) { setErro((e as Error).message); }
     setBusy(false);
   }
+
+  async function reprocessar(pid: string) {
+    setAcao(pid); setErro(null); setOk(null);
+    try {
+      const r = await api.reprocessQuote(id, pid);
+      setOk(`${r.mensagem} (${r.linhas_criadas} linhas)`);
+      load();
+    } catch (e) { setErro((e as Error).message); }
+    setAcao(null);
+  }
+
+  async function excluir(pid: string, fornecedor: string) {
+    if (!window.confirm(`Excluir a proposta de ${fornecedor} e suas linhas?`)) return;
+    setAcao(pid); setErro(null); setOk(null);
+    try { await api.deleteQuote(id, pid); setOk(`Proposta de ${fornecedor} excluída.`); load(); }
+    catch (e) { setErro((e as Error).message); }
+    setAcao(null);
+  }
+
+  const linhasPorProposta = (pid: string) => m?.linhas.filter((l) => l.proposta_id === pid) ?? [];
 
   return (
     <Shell
@@ -64,10 +157,20 @@ export default function UploadPage() {
       {ok && <p className="mb-3 rounded bg-green-50 p-3 text-sm text-green-700 dark:bg-green-950 dark:text-green-300">{ok}</p>}
       {m && (
         <p className="mb-4 text-sm text-zinc-600 dark:text-zinc-400">
-          Câmbio {m.projeto.taxa_cambio_usd_brl} · UF {m.projeto.uf_destino} · Modal {m.projeto.modal} · {m.propostas.length} proposta(s)
+          USD {m.projeto.taxa_cambio_usd_brl} · EUR {m.projeto.taxa_cambio_eur_brl} · CNY {m.projeto.taxa_cambio_cny_brl} · UF {m.projeto.uf_destino} · Modal {m.projeto.modal} · {m.propostas.length} proposta(s)
         </p>
       )}
       <div className="grid gap-6 md:grid-cols-2">
+        {m && (
+          <div className="md:col-span-2">
+            <ParametrosCard
+              key={JSON.stringify(m.projeto)}
+              projeto={m.projeto}
+              onSaved={(msg) => { setErro(null); setOk(msg); load(); }}
+              onError={(msg) => { setOk(null); setErro(msg); }}
+            />
+          </div>
+        )}
         <Card title="1. Itens requisitados">
           <form onSubmit={addItem} className="grid grid-cols-2 gap-3">
             <Field label="SKU"><input name="sku" required className={inputCls} /></Field>
@@ -82,7 +185,12 @@ export default function UploadPage() {
           </form>
           {m && m.itens.length > 0 && (
             <ul className="mt-4 divide-y divide-zinc-200 text-sm dark:divide-zinc-800">
-              {m.itens.map((i) => <li key={i.id} className="py-1.5">{i.codigo_sku} — {i.descricao} <span className="text-zinc-500">({i.quantidade} {i.unidade})</span></li>)}
+              {m.itens.map((i) => (
+                <li key={i.id} className="flex items-center justify-between gap-2 py-1.5">
+                  <span>{i.codigo_sku} — {i.descricao} <span className="text-zinc-500">({i.quantidade} {i.unidade})</span></span>
+                  <button onClick={() => removerItem(i.id, i.codigo_sku)} aria-label={`Excluir item ${i.codigo_sku}`} className="text-xs text-red-600 hover:underline">Excluir</button>
+                </li>
+              ))}
             </ul>
           )}
         </Card>
@@ -90,17 +198,73 @@ export default function UploadPage() {
           <form onSubmit={enviar} className="space-y-3">
             <Field label="Fornecedor"><input name="fornecedor" required className={inputCls} /></Field>
             <div className="grid grid-cols-2 gap-3">
-              <Field label="Moeda"><input name="moeda_original" defaultValue="USD" maxLength={3} className={`${inputCls} uppercase`} /></Field>
+              <Field label="Moeda">
+                <input name="moeda_original" defaultValue="USD" list="moedas" maxLength={3} className={`${inputCls} uppercase`} />
+                <datalist id="moedas">{MOEDAS.map((c) => <option key={c} value={c} />)}</datalist>
+              </Field>
               <Field label="Incoterm">
                 <select name="incoterm" defaultValue="FOB" className={inputCls}>{INCOTERMS.map((t) => <option key={t}>{t}</option>)}</select>
               </Field>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Frete internacional (moeda da cotação)"><input name="frete_internacional" type="number" step="any" min="0" className={inputCls} /></Field>
+              <Field label="Seguro (moeda da cotação)"><input name="seguro" type="number" step="any" min="0" className={inputCls} /></Field>
+              <Field label="Custos de origem (moeda da cotação)"><input name="custos_origem" type="number" step="any" min="0" className={inputCls} /></Field>
+              <Field label="Desconto global (%)"><input name="desconto_global_pct" type="number" step="any" min="0" max="100" className={inputCls} /></Field>
             </div>
             <Field label="Arquivo (PDF ou .xlsx)"><input name="file" type="file" accept=".pdf,.xlsx,.xls" className={inputCls} /></Field>
             <Field label="…ou texto colado (WhatsApp / e-mail)"><textarea name="raw_text" rows={5} className={inputCls} /></Field>
             <button disabled={busy} className={btnCls}>{busy ? "Processando…" : "Enviar cotação"}</button>
           </form>
         </Card>
+        {m && (
+          <div className="md:col-span-2">
+            <Card title={`3. Propostas enviadas (${m.propostas.length})`}>
+              {m.propostas.length === 0 ? (
+                <p className="text-sm text-zinc-500">Nenhuma proposta enviada ainda.</p>
+              ) : (
+                <ul className="divide-y divide-zinc-200 text-sm dark:divide-zinc-800">
+                  {m.propostas.map((p) => {
+                    const ls = linhasPorProposta(p.id);
+                    const revisao = ls.filter((l) => l.revisao_necessaria).length;
+                    return (
+                      <li key={p.id} className="space-y-1 py-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-medium">{p.fornecedor}</span>
+                            <span className={`rounded px-2 py-0.5 text-xs ${STATUS_CLS[p.status_extracao] ?? STATUS_CLS.recebida}`}>{p.status_extracao}</span>
+                            <span className="text-zinc-500">{p.moeda_original} · {p.incoterm} · {p.origem_tipo}{p.nome_arquivo ? ` · ${p.nome_arquivo}` : ""} · {ls.length} linha(s){revisao ? ` (${revisao} p/ revisão)` : ""}</span>
+                          </div>
+                          <div className="flex gap-3">
+                            <button disabled={acao === p.id} onClick={() => reprocessar(p.id)} className="text-blue-600 hover:underline disabled:opacity-50">{acao === p.id ? "…" : "Reprocessar"}</button>
+                            <button disabled={acao === p.id} onClick={() => excluir(p.id, p.fornecedor)} className="text-red-600 hover:underline disabled:opacity-50">Excluir</button>
+                          </div>
+                        </div>
+                        {(p.frete_internacional != null || p.seguro != null || p.custos_origem != null || p.desconto_global_pct > 0) && (
+                          <div className="text-xs text-zinc-500">
+                            {p.frete_internacional != null && <>Frete: {p.frete_internacional} · </>}
+                            {p.seguro != null && <>Seguro: {p.seguro} · </>}
+                            {p.custos_origem != null && <>Custos de origem: {p.custos_origem} · </>}
+                            {p.desconto_global_pct > 0 && <>Desconto: {+(p.desconto_global_pct * 100).toFixed(2)}%</>}
+                          </div>
+                        )}
+                        {p.erro_extracao && <p role="alert" className="rounded bg-red-50 p-2 text-xs text-red-700 dark:bg-red-950 dark:text-red-300">{p.erro_extracao}</p>}
+                        {(p.avisos ?? []).length > 0 && (
+                          <ul className="rounded bg-amber-50 p-2 text-xs text-amber-800 dark:bg-amber-950 dark:text-amber-300">
+                            {(p.avisos ?? []).map((a, i) => <li key={i}>⚠ {a}</li>)}
+                          </ul>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+              {m.propostas.length > 0 && <p className="mt-3 text-xs text-zinc-500">Total landed (melhor por item): {brl((m.resumo ?? []).reduce((s, r) => s + (r.menor_custo_total_brl ?? 0), 0))}</p>}
+            </Card>
+          </div>
+        )}
       </div>
     </Shell>
   );
 }
+

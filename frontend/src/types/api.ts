@@ -62,10 +62,18 @@ export interface paths {
         get: operations["get_project_projects__project_id__get"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Delete Project
+         * @description Delete a project and any stored quotation files.
+         */
+        delete: operations["delete_project_projects__project_id__delete"];
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Update Project
+         * @description Update project parameters and recalculate all proposals.
+         */
+        patch: operations["update_project_projects__project_id__patch"];
         trace?: never;
     };
     "/projects/{project_id}/items": {
@@ -79,10 +87,30 @@ export interface paths {
         put?: never;
         /**
          * Add Requested Item
-         * @description Add a requested SKU line item to a project.
+         * @description Add a requested SKU line item to a project and rematch existing quotes.
          */
         post: operations["add_requested_item_projects__project_id__items_post"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/items/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Requested Item
+         * @description Delete a requested SKU item and rematch remaining lines.
+         */
+        delete: operations["delete_requested_item_projects__project_id__items__item_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -99,9 +127,117 @@ export interface paths {
         put?: never;
         /**
          * Upload Quote
-         * @description Receive a supplier quotation via PDF, XLSX, or raw WhatsApp/e-mail text.
+         * @description Receive a supplier quotation via PDF, XLSX, or raw text and run normalization.
          */
         post: operations["upload_quote_projects__project_id__quotes_upload_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/quotes/{proposta_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Quote Detail
+         * @description Fetch one proposal and its extracted normalized lines.
+         */
+        get: operations["get_quote_detail_projects__project_id__quotes__proposta_id__get"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete Quote
+         * @description Delete a proposal, its normalized lines, and any stored upload file.
+         */
+        delete: operations["delete_quote_projects__project_id__quotes__proposta_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/quotes/{proposta_id}/reprocess": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reprocess Quote
+         * @description Re-run extraction and normalization for an existing proposal.
+         */
+        post: operations["reprocess_quote_projects__project_id__quotes__proposta_id__reprocess_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/lines/{linha_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update Line
+         * @description Manually update line matching or extracted attributes and recalculate proposal.
+         */
+        patch: operations["update_line_projects__project_id__lines__linha_id__patch"];
+        trace?: never;
+    };
+    "/ncm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Ncm
+         * @description List all registered NCM tax rates.
+         */
+        get: operations["list_ncm_ncm_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ncm/{codigo}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Ncm
+         * @description Fetch tax rates for an 8-digit NCM code.
+         */
+        get: operations["get_ncm_ncm__codigo__get"];
+        /**
+         * Upsert Ncm
+         * @description Create or update NCM tax rates and recalculate projects.
+         */
+        put: operations["upsert_ncm_ncm__codigo__put"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -117,7 +253,7 @@ export interface paths {
         };
         /**
          * Get Project Matrix
-         * @description Return the project overview, requested items, raw quotes, and normalized lines.
+         * @description Return project overview, items, quotes, normalized lines, and comparative summaries.
          */
         get: operations["get_project_matrix_projects__project_id__matrix_get"];
         put?: never;
@@ -139,19 +275,28 @@ export interface components {
             /**
              * Moeda Original
              * @default USD
-             * @enum {string}
              */
-            moeda_original: "BRL" | "USD" | "EUR" | "CNY";
+            moeda_original: string;
             /**
              * Incoterm
              * @default FOB
-             * @enum {string}
              */
-            incoterm: "EXW" | "FOB" | "CIF" | "CFR" | "FCA" | "DDP";
+            incoterm: string;
             /** Raw Text */
             raw_text?: string | null;
             /** File */
             file?: string | null;
+            /** Frete Internacional */
+            frete_internacional?: number | null;
+            /** Seguro */
+            seguro?: number | null;
+            /** Custos Origem */
+            custos_origem?: number | null;
+            /**
+             * Desconto Global Pct
+             * @default 0
+             */
+            desconto_global_pct: number;
         };
         /**
          * CotacaoProjeto
@@ -189,6 +334,26 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /**
+             * Taxa Cambio Eur Brl
+             * @default 6
+             */
+            taxa_cambio_eur_brl: number;
+            /**
+             * Taxa Cambio Cny Brl
+             * @default 0.77
+             */
+            taxa_cambio_cny_brl: number;
+            /**
+             * Seguro Pct Padrao
+             * @default 0.005
+             */
+            seguro_pct_padrao: number;
+            /**
+             * Despesas Aduaneiras Brl
+             * @default 0
+             */
+            despesas_aduaneiras_brl: number;
         };
         /**
          * CotacaoProjetoCreate
@@ -219,6 +384,48 @@ export interface components {
              * @enum {string}
              */
             modal: "maritimo" | "aereo" | "rodoviario";
+            /**
+             * Taxa Cambio Eur Brl
+             * @default 6
+             */
+            taxa_cambio_eur_brl: number;
+            /**
+             * Taxa Cambio Cny Brl
+             * @default 0.77
+             */
+            taxa_cambio_cny_brl: number;
+            /**
+             * Seguro Pct Padrao
+             * @default 0.005
+             */
+            seguro_pct_padrao: number;
+            /**
+             * Despesas Aduaneiras Brl
+             * @default 0
+             */
+            despesas_aduaneiras_brl: number;
+        };
+        /**
+         * CotacaoProjetoUpdate
+         * @description Payload to update project parameters and trigger recalculation.
+         */
+        CotacaoProjetoUpdate: {
+            /** Nome */
+            nome?: string | null;
+            /** Uf Destino */
+            uf_destino?: string | null;
+            /** Modal */
+            modal?: ("maritimo" | "aereo" | "rodoviario") | null;
+            /** Taxa Cambio Usd Brl */
+            taxa_cambio_usd_brl?: number | null;
+            /** Taxa Cambio Eur Brl */
+            taxa_cambio_eur_brl?: number | null;
+            /** Taxa Cambio Cny Brl */
+            taxa_cambio_cny_brl?: number | null;
+            /** Seguro Pct Padrao */
+            seguro_pct_padrao?: number | null;
+            /** Despesas Aduaneiras Brl */
+            despesas_aduaneiras_brl?: number | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -327,7 +534,7 @@ export interface components {
              * Incoterm Original
              * @enum {string}
              */
-            incoterm_original: "EXW" | "FOB" | "CIF" | "CFR" | "FCA" | "DDP";
+            incoterm_original: "EXW" | "FCA" | "FOB" | "CFR" | "CPT" | "CIF" | "CIP" | "DAP" | "DDP";
             /** Frete Rateado Brl */
             frete_rateado_brl: number;
             /** Seguro Rateado Brl */
@@ -349,6 +556,134 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** Quantidade Original */
+            quantidade_original?: number | null;
+            /** Unidade Original */
+            unidade_original?: string | null;
+            /** Preco Unitario Brl */
+            preco_unitario_brl?: number | null;
+            /**
+             * Valor Aduaneiro Brl
+             * @default 0
+             */
+            valor_aduaneiro_brl: number;
+            /**
+             * Ii Brl
+             * @default 0
+             */
+            ii_brl: number;
+            /**
+             * Ipi Brl
+             * @default 0
+             */
+            ipi_brl: number;
+            /**
+             * Pis Cofins Brl
+             * @default 0
+             */
+            pis_cofins_brl: number;
+            /**
+             * Icms Brl
+             * @default 0
+             */
+            icms_brl: number;
+            /**
+             * Despesas Brl
+             * @default 0
+             */
+            despesas_brl: number;
+            /**
+             * Afrmm Brl
+             * @default 0
+             */
+            afrmm_brl: number;
+            /**
+             * Custos Origem Brl
+             * @default 0
+             */
+            custos_origem_brl: number;
+            /** Origem Trecho */
+            origem_trecho?: string | null;
+            /**
+             * Revisao Necessaria
+             * @default false
+             */
+            revisao_necessaria: boolean;
+            /**
+             * Pareamento Manual
+             * @default false
+             */
+            pareamento_manual: boolean;
+            /**
+             * Aliquotas Estimadas
+             * @default false
+             */
+            aliquotas_estimadas: boolean;
+            /** Alertas */
+            alertas?: string[];
+        };
+        /**
+         * LinhaUpdate
+         * @description Payload to manually adjust SKU matching or extracted values of a normalized line.
+         */
+        LinhaUpdate: {
+            /** Item Requisitado Id */
+            item_requisitado_id?: string | null;
+            /** Ncm */
+            ncm?: string | null;
+            /** Quantidade Original */
+            quantidade_original?: number | null;
+            /** Unidade Original */
+            unidade_original?: string | null;
+            /** Preco Unitario Original */
+            preco_unitario_original?: number | null;
+            /** Descricao Original */
+            descricao_original?: string | null;
+        };
+        /**
+         * NcmAliquota
+         * @description Stored import tax rates for an 8-digit NCM code.
+         */
+        NcmAliquota: {
+            /** Codigo */
+            codigo: string;
+            /** Descricao */
+            descricao?: string | null;
+            /** Ii */
+            ii: number;
+            /** Ipi */
+            ipi: number;
+            /** Pis */
+            pis: number;
+            /** Cofins */
+            cofins: number;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /**
+         * NcmAliquotaUpsert
+         * @description Payload to register or update tax rates for an 8-digit NCM code.
+         */
+        NcmAliquotaUpsert: {
+            /** Descricao */
+            descricao?: string | null;
+            /** Ii */
+            ii: number;
+            /** Ipi */
+            ipi: number;
+            /**
+             * Pis
+             * @default 0.021
+             */
+            pis: number;
+            /**
+             * Cofins
+             * @default 0.0965
+             */
+            cofins: number;
         };
         /**
          * ProjectMatrixResponse
@@ -362,6 +697,12 @@ export interface components {
             propostas: components["schemas"]["PropostaBruta"][];
             /** Linhas */
             linhas: components["schemas"]["LinhaNormalizada"][];
+            /** Resumo */
+            resumo?: components["schemas"]["ResumoItem"][];
+            /** Fornecedores */
+            fornecedores?: components["schemas"]["ResumoFornecedor"][];
+            /** Alertas */
+            alertas?: string[];
         };
         /**
          * PropostaBruta
@@ -394,7 +735,7 @@ export interface components {
              * @default FOB
              * @enum {string}
              */
-            incoterm: "EXW" | "FOB" | "CIF" | "CFR" | "FCA" | "DDP";
+            incoterm: "EXW" | "FCA" | "FOB" | "CFR" | "CPT" | "CIF" | "CIP" | "DAP" | "DDP";
             /**
              * Status Extracao
              * @default recebida
@@ -406,10 +747,34 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** Frete Internacional */
+            frete_internacional?: number | null;
+            /** Seguro */
+            seguro?: number | null;
+            /** Custos Origem */
+            custos_origem?: number | null;
+            /**
+             * Desconto Global Pct
+             * @default 0
+             */
+            desconto_global_pct: number;
+            /** Avisos */
+            avisos?: string[];
+            /** Erro Extracao */
+            erro_extracao?: string | null;
+        };
+        /**
+         * PropostaDetalhe
+         * @description Detailed view of a supplier quotation and its extracted lines.
+         */
+        PropostaDetalhe: {
+            proposta: components["schemas"]["PropostaBruta"];
+            /** Linhas */
+            linhas: components["schemas"]["LinhaNormalizada"][];
         };
         /**
          * QuoteUploadResponse
-         * @description Response returned after uploading a supplier quotation.
+         * @description Response returned after uploading or reprocessing a supplier quotation.
          */
         QuoteUploadResponse: {
             proposta: components["schemas"]["PropostaBruta"];
@@ -417,6 +782,62 @@ export interface components {
             linhas_criadas: number;
             /** Mensagem */
             mensagem: string;
+            /** Avisos */
+            avisos?: string[];
+            /**
+             * Linhas Revisao
+             * @default 0
+             */
+            linhas_revisao: number;
+        };
+        /**
+         * ResumoFornecedor
+         * @description Aggregated totals and coverage per supplier.
+         */
+        ResumoFornecedor: {
+            /** Fornecedor */
+            fornecedor: string;
+            /**
+             * Total Brl
+             * @default 0
+             */
+            total_brl: number;
+            /**
+             * Itens Cobertos
+             * @default 0
+             */
+            itens_cobertos: number;
+            /**
+             * Linhas Revisao
+             * @default 0
+             */
+            linhas_revisao: number;
+        };
+        /**
+         * ResumoItem
+         * @description Summary of the best offer and Incoterms for one requested item.
+         */
+        ResumoItem: {
+            /** Item Id */
+            item_id: string;
+            /** Melhor Linha Id */
+            melhor_linha_id?: string | null;
+            /** Melhor Fornecedor */
+            melhor_fornecedor?: string | null;
+            /** Menor Custo Total Brl */
+            menor_custo_total_brl?: number | null;
+            /**
+             * Fornecedores Cotados
+             * @default 0
+             */
+            fornecedores_cotados: number;
+            /** Incoterms */
+            incoterms?: ("EXW" | "FCA" | "FOB" | "CFR" | "CPT" | "CIF" | "CIP" | "DAP" | "DDP")[];
+            /**
+             * Alerta Incoterm
+             * @default false
+             */
+            alerta_incoterm: boolean;
         };
         /** ValidationError */
         ValidationError: {
@@ -544,6 +965,70 @@ export interface operations {
             };
         };
     };
+    delete_project_projects__project_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_project_projects__project_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CotacaoProjetoUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CotacaoProjeto"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     add_requested_item_projects__project_id__items_post: {
         parameters: {
             query?: never;
@@ -579,6 +1064,36 @@ export interface operations {
             };
         };
     };
+    delete_requested_item_projects__project_id__items__item_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     upload_quote_projects__project_id__quotes_upload_post: {
         parameters: {
             query?: never;
@@ -601,6 +1116,222 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["QuoteUploadResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_quote_detail_projects__project_id__quotes__proposta_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                proposta_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PropostaDetalhe"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_quote_projects__project_id__quotes__proposta_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                proposta_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reprocess_quote_projects__project_id__quotes__proposta_id__reprocess_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                proposta_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuoteUploadResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_line_projects__project_id__lines__linha_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                linha_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinhaUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinhaNormalizada"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_ncm_ncm_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NcmAliquota"][];
+                };
+            };
+        };
+    };
+    get_ncm_ncm__codigo__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                codigo: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NcmAliquota"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upsert_ncm_ncm__codigo__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                codigo: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NcmAliquotaUpsert"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NcmAliquota"];
                 };
             };
             /** @description Validation Error */
