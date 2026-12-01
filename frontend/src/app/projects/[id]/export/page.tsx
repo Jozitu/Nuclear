@@ -1,10 +1,10 @@
-"use client";
+﻿"use client";
 
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { api, type Matriz } from "@/lib/api";
 import { montar } from "@/lib/matrix";
-import { Card, ErrorBox, Shell, btnCls } from "@/components/ui";
+import { Card, Empty, ErrorBox, Kpi, Shell, btnCls } from "@/components/ui";
 
 export default function ExportPage() {
   const { id } = useParams<{ id: string }>();
@@ -68,17 +68,26 @@ export default function ExportPage() {
   }
 
   return (
-    <Shell title="Exportação" back={{ href: `/projects/${id}/matrix`, label: "Matriz comparativa" }}>
+    <Shell title="Exportação" subtitle={m ? `Projeto ${m.projeto.nome}` : undefined} back={{ href: `/projects/${id}/matrix`, label: "Matriz comparativa" }}>
       <ErrorBox msg={erro} />
-      <Card title="Exportar para Excel">
-        <p className="mb-4 text-sm text-zinc-600 dark:text-zinc-400">
-          Gera um .xlsx com todas as linhas normalizadas. O total por linha (Landed unit. × Qtd), os totais por fornecedor e o menor TCO são fórmulas vivas do Excel — edite quantidades ou custos e tudo recalcula.
-        </p>
+      {m && (
+        <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <Kpi label="Linhas" value={m.linhas.length} />
+          <Kpi label="Itens requisitados" value={m.itens.length} />
+          <Kpi label="Propostas" value={m.propostas.length} />
+          <Kpi label="Fornecedores" value={new Set(m.linhas.map((l) => l.fornecedor)).size} />
+        </div>
+      )}
+      <Card title="Exportar para Excel" description="Planilha .xlsx com fórmulas vivas, pronta para negociar e auditar.">
+        <ul className="mb-5 list-inside list-disc space-y-1 text-sm text-muted">
+          <li>Todas as linhas normalizadas, com origem e alertas.</li>
+          <li>Total por linha (Landed unit. × Qtd), total por fornecedor e menor TCO como fórmulas do Excel.</li>
+          <li>Edite quantidades ou custos e tudo recalcula.</li>
+        </ul>
         <button onClick={exportar} disabled={!m || m.linhas.length === 0 || busy} className={btnCls}>
-          {busy ? "Gerando…" : `Baixar .xlsx${m ? ` (${m.linhas.length} linhas)` : ""}`}
+          {busy ? "Gerando…" : `⬇ Baixar .xlsx${m ? ` (${m.linhas.length} linhas)` : ""}`}
         </button>
-        {m && m.linhas.length === 0 && <p className="mt-3 text-sm text-zinc-500">Nenhuma linha para exportar ainda.</p>}
-      </Card>
-    </Shell>
+        {m && m.linhas.length === 0 && <div className="mt-4"><Empty>Nenhuma linha para exportar ainda.</Empty></div>}
+      </Card>    </Shell>
   );
 }

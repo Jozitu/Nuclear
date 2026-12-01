@@ -1,8 +1,8 @@
-"use client";
+﻿"use client";
 
 import { useCallback, useEffect, useState } from "react";
 import { api, type Ncm } from "@/lib/api";
-import { Card, ErrorBox, Field, btnCls, inputCls } from "@/components/ui";
+import { Badge, Card, ErrorBox, Field, Notice, btnCls, btnLink, inputCls } from "@/components/ui";
 
 const pct = (n: number) => `${+(n * 100).toFixed(4)}%`;
 const digits = (s: string) => s.replace(/\D/g, "");
@@ -40,10 +40,10 @@ export function NcmPanel({ onSaved, sugestao }: { onSaved?: () => void; sugestao
   }
 
   return (
-    <Card title="Alíquotas por NCM">
+    <Card title="Alíquotas por NCM" description="II, IPI, PIS e COFINS por NCM de 8 dígitos. Ao salvar, as propostas afetadas são recalculadas." aside={lista.length > 0 && <Badge>{lista.length}</Badge>}>
       <ErrorBox msg={erro} />
-      {ok && <p className="mb-3 rounded bg-green-50 p-3 text-sm text-green-700 dark:bg-green-950 dark:text-green-300">{ok}</p>}
-      <form key={sel?.codigo ?? sugestao ?? "novo"} onSubmit={salvar} className="grid grid-cols-2 gap-3 md:grid-cols-6">
+      {ok && <Notice tone="ok">{ok}</Notice>}
+      <form key={sel?.codigo ?? sugestao ?? "novo"} onSubmit={salvar} className="grid grid-cols-2 gap-3 rounded-md border border-line bg-surface-2 p-4 md:grid-cols-6">
         <Field label="NCM (8 dígitos)"><input name="codigo" required defaultValue={sel?.codigo ?? sugestao ?? ""} className={inputCls} placeholder="84821010" /></Field>
         <div className="md:col-span-2"><Field label="Descrição"><input name="descricao" maxLength={300} defaultValue={sel?.descricao ?? ""} className={inputCls} /></Field></div>
         <Field label="II (%)"><input name="ii" type="number" step="any" min="0" max="100" required defaultValue={sel ? +(sel.ii * 100).toFixed(4) : ""} className={inputCls} /></Field>
@@ -53,17 +53,17 @@ export function NcmPanel({ onSaved, sugestao }: { onSaved?: () => void; sugestao
         <button disabled={busy} className={`${btnCls} col-span-2 md:col-span-6`}>{busy ? "Salvando…" : sel ? "Atualizar alíquotas" : "Cadastrar alíquotas"}</button>
       </form>
       {lista.length > 0 && (
-        <table className="mt-4 w-full text-sm">
-          <thead className="text-left text-zinc-500"><tr><th className="py-1">NCM</th><th>Descrição</th><th>II</th><th>IPI</th><th>PIS</th><th>COFINS</th><th /></tr></thead>
+        <div className="mt-4 overflow-x-auto rounded-md border border-line"><table className="w-full text-sm">
+          <thead className="bg-surface-2 text-left text-[11px] uppercase tracking-wider text-muted"><tr><th className="p-2.5">NCM</th><th className="p-2.5">Descrição</th><th className="p-2.5 text-right">II</th><th className="p-2.5 text-right">IPI</th><th className="p-2.5 text-right">PIS</th><th className="p-2.5 text-right">COFINS</th><th /></tr></thead>
           <tbody>
             {lista.map((n) => (
-              <tr key={n.codigo} className="border-t border-zinc-200 dark:border-zinc-800">
-                <td className="py-1">{n.codigo}</td><td>{n.descricao ?? "—"}</td><td>{pct(n.ii)}</td><td>{pct(n.ipi)}</td><td>{pct(n.pis)}</td><td>{pct(n.cofins)}</td>
-                <td className="text-right"><button onClick={() => setSel(n)} className="text-blue-600 hover:underline" aria-label={`Editar NCM ${n.codigo}`}>Editar</button></td>
+              <tr key={n.codigo} className="border-t border-line hover:bg-surface-2">
+                <td className="num p-2.5 font-semibold">{n.codigo}</td><td className="p-2.5 text-muted">{n.descricao ?? "—"}</td><td className="num p-2.5 text-right">{pct(n.ii)}</td><td className="num p-2.5 text-right">{pct(n.ipi)}</td><td className="num p-2.5 text-right">{pct(n.pis)}</td><td className="num p-2.5 text-right">{pct(n.cofins)}</td>
+                <td className="p-2.5 text-right"><button onClick={() => setSel(n)} className={btnLink} aria-label={`Editar NCM ${n.codigo}`}>Editar</button></td>
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
       )}
     </Card>
   );

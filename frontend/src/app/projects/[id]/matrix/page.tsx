@@ -5,7 +5,7 @@ import { useParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, brl, type Linha, type Matriz } from "@/lib/api";
 import { montar } from "@/lib/matrix";
-import { ErrorBox, Field, Shell, btnCls, inputCls } from "@/components/ui";
+import { Badge, Empty, ErrorBox, Field, Kpi, Notice, Shell, btnCls, inputCls } from "@/components/ui";
 import { NcmPanel } from "@/components/NcmPanel";
 
 function EditarLinha({ projetoId, linha, m, onSaved, onError }: { projetoId: string; linha: Linha; m: Matriz; onSaved: () => void; onError: (msg: string) => void }) {
@@ -29,8 +29,8 @@ function EditarLinha({ projetoId, linha, m, onSaved, onError }: { projetoId: str
   }
 
   return (
-    <form onSubmit={salvar} className="mt-5 space-y-3 rounded border border-zinc-200 p-3 dark:border-zinc-800">
-      <h3 className="text-sm font-medium">Ajuste manual</h3>
+    <form onSubmit={salvar} className="mt-5 space-y-3 rounded-lg border border-line bg-surface-2 p-4">
+      <h3 className="text-sm font-semibold">Ajuste manual</h3>
       <Field label="Item requisitado">
         <select name="item" defaultValue={linha.item_requisitado_id ?? ""} className={inputCls}>
           <option value="">— sem pareamento —</option>
@@ -38,8 +38,24 @@ function EditarLinha({ projetoId, linha, m, onSaved, onError }: { projetoId: str
         </select>
       </Field>
       <Field label="NCM"><input name="ncm" defaultValue={linha.ncm ?? ""} className={inputCls} placeholder="84821010" /></Field>
-      <button disabled={busy} className={btnCls}>{busy ? "Recalculando…" : "Salvar e recalcular"}</button>
+      <button disabled={busy} className={`${btnCls} w-full`}>{busy ? "Recalculando…" : "Salvar e recalcular"}</button>
     </form>
+  );
+}
+
+function Grupo({ titulo, linhas }: { titulo: string; linhas: [string, string, boolean?][] }) {
+  return (
+    <section className="mt-5">
+      <h3 className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-muted">{titulo}</h3>
+      <dl className="rounded-md border border-line text-sm">
+        {linhas.map(([k, v, forte]) => (
+          <div key={k} className={`flex justify-between gap-4 border-b border-line px-3 py-1.5 last:border-b-0 ${forte ? "bg-accent-soft font-semibold" : ""}`}>
+            <dt className={forte ? "" : "text-muted"}>{k}</dt>
+            <dd className="num break-words text-right">{v}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
   );
 }
 
@@ -57,9 +73,28 @@ export default function MatrizPage() {
   const melhorPorItem = new Map((m?.resumo ?? []).map((r) => [r.item_id, r]));
   const resumoForn = new Map((m?.fornecedores ?? []).map((f) => [f.fornecedor, f]));
 
+  useEffect(() => {
+    if (!selId) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setSelId(null); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [selId]);
+
+  // KPIs
+  const totalMelhor = (m?.resumo ?? []).reduce((s, r) => s + (r.menor_custo_total_brl ?? 0), 0);
+  const fornCotados = d?.fornecedores.length ?? 0;
+  const totaisForn = d ? d.fornecedores.map((f) => ({ f, total: resumoForn.get(f)?.total_brl ?? d.totais[f], cob: resumoForn.get(f)?.itens_cobertos ?? d.cobertura[f] })) : [];
+  const completos = totaisForn.filter((t) => m && t.cob === m.itens.length);
+  const rank = (completos.length ? completos : totaisForn).slice().sort((a, b) => a.total - b.total);
+  const lider = rank[0];
+  const totalRevisao = m?.linhas.filter((l) => l.revisao_necessaria).length ?? 0;
+  const totalDiv = d?.linhasItem.filter((r) => r.incotermDivergente || melhorPorItem.get(r.item.id)?.alerta_incoterm).length ?? 0;
+  const totalEstimadas = m?.linhas.filter((l) => l.aliquotas_estimadas).length ?? 0;
+
   return (
     <Shell
-      title={m ? `Matriz Comparativa — ${m.projeto.nome}` : "Matriz Comparativa"}
+      title={m ? `Matriz — ${m.projeto.nome}` : "Matriz Comparativa"}
+      subtitle={m && `${m.itens.length} item(ns) · ${fornCotados} fornecedor(es) · menor custo landed por item destacado`}
       back={{ href: `/projects/${id}`, label: "Upload e parâmetros" }}
       actions={<Link href={`/projects/${id}/export`} className={btnCls}>Exportar .xlsx →</Link>}
     >
@@ -67,49 +102,66 @@ export default function MatrizPage() {
       {d && m && (
         <>
           {(m.alertas ?? []).length > 0 && (
-            <ul role="status" aria-label="Alertas do projeto" className="mb-4 space-y-1 rounded bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950 dark:text-amber-300">
-              {(m.alertas ?? []).map((a, i) => <li key={i}>⚠ {a}</li>)}
-            </ul>
+            <Notice tone="warn" role="status">
+              <ul aria-label="Alertas do projeto" className="space-y-1">
+                {(m.alertas ?? []).map((a, i) => <li key={i}>⚠ {a}</li>)}
+              </ul>
+            </Notice>
           )}
+
+          {d.fornecedores.length > 0 && (
+            <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-5">
+              <Kpi label="Total landed (melhor por item)" value={brl(totalMelhor)} tone="ok" sub="somando o menor TCO de cada item" />
+              <Kpi label="Fornecedor líder" value={lider ? lider.f : "—"} sub={lider ? `${brl(lider.total)} · ${lider.cob}/${m.itens.length} itens` : undefined} tone="ok" />
+              <Kpi label="Linhas p/ revisão" value={totalRevisao} tone={totalRevisao ? "danger" : "ok"} sub={totalRevisao ? "verifique na gaveta de auditoria" : "tudo conferido"} />
+              <Kpi label="Incoterms divergentes" value={totalDiv} tone={totalDiv ? "warn" : "ok"} sub={totalDiv ? "item(ns) não comparáveis 1:1" : "sem divergência"} />
+              <Kpi label="Alíquotas estimadas" value={totalEstimadas} tone={totalEstimadas ? "warn" : "ok"} sub={totalEstimadas ? "cadastre o NCM abaixo" : "NCMs cadastrados"} />
+            </div>
+          )}
+
           {d.fornecedores.length === 0 ? (
-            <p className="text-sm text-zinc-500">Nenhuma cotação enviada ainda.</p>
+            <Empty>Nenhuma cotação enviada ainda.</Empty>
           ) : (
-            <div className="overflow-x-auto rounded-lg border border-zinc-200 dark:border-zinc-800">
+            <div className="overflow-x-auto rounded-lg border border-line bg-surface shadow-card">
               <table className="w-full text-sm">
-                <thead className="bg-zinc-50 text-left dark:bg-zinc-900">
+                <thead className="bg-surface-2 text-left text-[11px] uppercase tracking-wider text-muted">
                   <tr>
-                    <th className="p-3">Item</th>
-                    {d.fornecedores.map((f) => <th key={f} className="p-3">{f}</th>)}
+                    <th className="sticky left-0 z-[1] min-w-56 bg-surface-2 p-3 font-semibold">Item</th>
+                    {d.fornecedores.map((f) => <th key={f} className="min-w-44 p-3 font-semibold">{f}</th>)}
                   </tr>
                 </thead>
                 <tbody>
                   {d.linhasItem.map(({ item, celulas, incotermDivergente, incoterms }) => {
                     const r = melhorPorItem.get(item.id);
                     return (
-                      <tr key={item.id} className="border-t border-zinc-200 align-top dark:border-zinc-800">
-                        <td className="p-3">
-                          <div className="font-medium">{item.codigo_sku}</div>
-                          <div className="text-zinc-500">{item.descricao} · {item.quantidade} {item.unidade}</div>
-                          {r?.melhor_fornecedor && <div className="mt-1 text-xs text-green-700 dark:text-green-400">Melhor: {r.melhor_fornecedor}{r.menor_custo_total_brl != null && ` · ${brl(r.menor_custo_total_brl)}`}</div>}
+                      <tr key={item.id} className="border-t border-line align-top">
+                        <td className="sticky left-0 z-[1] bg-surface p-3">
+                          <div className="font-semibold">{item.codigo_sku}</div>
+                          <div className="text-muted">{item.descricao} · <span className="num">{item.quantidade} {item.unidade}</span></div>
+                          {r?.melhor_fornecedor && <div className="num mt-1.5 text-xs text-ok">Melhor: <strong>{r.melhor_fornecedor}</strong>{r.menor_custo_total_brl != null && ` · ${brl(r.menor_custo_total_brl)}`}</div>}
                           {(incotermDivergente || r?.alerta_incoterm) && (
-                            <div className="mt-1 inline-block rounded bg-amber-100 px-2 py-0.5 text-xs text-amber-800">⚠ Incoterms divergentes: {(r?.incoterms?.length ? r.incoterms : incoterms).join(" / ")}</div>
+                            <div className="mt-1.5"><Badge tone="warn">⚠ Incoterms divergentes: {(r?.incoterms?.length ? r.incoterms : incoterms).join(" / ")}</Badge></div>
                           )}
                         </td>
                         {d.fornecedores.map((f) => {
                           const c = celulas[f];
                           return (
-                            <td key={f} className={`p-3 ${c?.melhor ? "bg-green-50 dark:bg-green-950" : ""}`}>
+                            <td key={f} className={`p-0 ${c?.melhor ? "bg-ok-bg" : ""}`}>
                               {c ? (
-                                <button onClick={() => setSelId(c.linha.id)} className="text-left hover:underline" aria-label={`Auditar ${f} ${item.codigo_sku}`}>
-                                  <div className="font-semibold">{brl(c.linha.custo_total_landed_brl)}{c.melhor && " ✓ menor TCO"}</div>
-                                  <div className="text-xs text-zinc-500">{brl(c.linha.custo_unitario_landed_brl)}/un · {c.linha.incoterm_original}</div>
+                                <button onClick={() => setSelId(c.linha.id)} className={`block h-full w-full p-3 text-left transition-colors hover:bg-accent-soft ${c.linha.id === selId ? "bg-accent-soft" : ""}`} aria-label={`Auditar ${f} ${item.codigo_sku}`}>
+                                  <div className="num text-[15px] font-semibold">{brl(c.linha.custo_total_landed_brl)}</div>
+                                  {c.melhor && <div className="mt-0.5"><Badge tone="ok">✓ menor TCO</Badge></div>}
+                                  <div className="num mt-1 text-xs text-muted">{brl(c.linha.custo_unitario_landed_brl)}/un · {c.linha.incoterm_original}</div>
+                                  <div className="mt-1.5 flex flex-wrap gap-1">
+                                    {c.linha.aliquotas_estimadas && <Badge tone="warn">Alíquota estimada</Badge>}
+                                    {c.linha.revisao_necessaria && <Badge tone="danger">Revisão necessária</Badge>}
+                                    {c.linha.confianca_pareamento < 0.8 && <Badge tone="danger">Revisar pareamento ({Math.round(c.linha.confianca_pareamento * 100)}%)</Badge>}
+                                  </div>
                                   {(c.linha.alertas ?? []).length > 0
-                                    ? (c.linha.alertas ?? []).map((a, i) => <div key={i} className="text-xs text-amber-700">⚠ {a}</div>)
-                                    : c.linha.alerta_divergencia && <div className="text-xs text-amber-700">⚠ {c.linha.alerta_divergencia}</div>}
-                                  {c.linha.revisao_necessaria && <div className="text-xs text-red-600">Revisão necessária</div>}
-                                  {c.linha.confianca_pareamento < 0.8 && <div className="text-xs text-red-600">Revisar pareamento ({Math.round(c.linha.confianca_pareamento * 100)}%)</div>}
+                                    ? (c.linha.alertas ?? []).map((a, i) => <div key={i} className="mt-1 text-xs text-warn">⚠ {a}</div>)
+                                    : c.linha.alerta_divergencia && <div className="mt-1 text-xs text-warn">⚠ {c.linha.alerta_divergencia}</div>}
                                 </button>
-                              ) : <span className="text-zinc-400">—</span>}
+                              ) : <span className="block p-3 text-muted">—</span>}
                             </td>
                           );
                         })}
@@ -117,16 +169,17 @@ export default function MatrizPage() {
                     );
                   })}
                 </tbody>
-                <tfoot className="border-t-2 border-zinc-300 bg-zinc-50 font-semibold dark:border-zinc-700 dark:bg-zinc-900">
+                <tfoot className="border-t-2 border-line-strong bg-surface-2 font-semibold">
                   <tr>
-                    <td className="p-3">Total (itens cotados)</td>
+                    <td className="sticky left-0 z-[1] bg-surface-2 p-3">Total (itens cotados)</td>
                     {d.fornecedores.map((f) => {
                       const rf = resumoForn.get(f);
                       return (
                         <td key={f} className="p-3">
-                          {brl(rf?.total_brl ?? d.totais[f])}
-                          <div className="text-xs font-normal text-zinc-500">{rf?.itens_cobertos ?? d.cobertura[f]}/{m.itens.length} itens</div>
-                          {!!rf?.linhas_revisao && <div className="text-xs font-normal text-red-600">{rf.linhas_revisao} linha(s) p/ revisão</div>}
+                          <span className="num">{brl(rf?.total_brl ?? d.totais[f])}</span>
+                          {lider?.f === f && <span className="ml-1.5 align-middle"><Badge tone="ok">menor total</Badge></span>}
+                          <div className="num text-xs font-normal text-muted">{rf?.itens_cobertos ?? d.cobertura[f]}/{m.itens.length} itens</div>
+                          {!!rf?.linhas_revisao && <div className="text-xs font-normal text-danger">{rf.linhas_revisao} linha(s) p/ revisão</div>}
                         </td>
                       );
                     })}
@@ -137,10 +190,10 @@ export default function MatrizPage() {
           )}
           {d.semPar.length > 0 && (
             <section className="mt-6">
-              <h2 className="mb-2 font-medium">Linhas sem pareamento ({d.semPar.length})</h2>
-              <ul className="divide-y divide-zinc-200 rounded-lg border border-zinc-200 text-sm dark:divide-zinc-800 dark:border-zinc-800">
+              <h2 className="mb-2 text-[15px] font-semibold">Linhas sem pareamento <Badge tone="warn">{d.semPar.length}</Badge></h2>
+              <ul className="divide-y divide-line rounded-lg border border-line bg-surface text-sm shadow-card">
                 {d.semPar.map((l) => (
-                  <li key={l.id}><button onClick={() => setSelId(l.id)} className="w-full p-3 text-left hover:bg-zinc-50 dark:hover:bg-zinc-900">{l.fornecedor} — {l.descricao_original} · {brl(l.custo_total_landed_brl)}</button></li>
+                  <li key={l.id}><button onClick={() => setSelId(l.id)} className="num w-full p-3 text-left transition-colors hover:bg-accent-soft"><strong>{l.fornecedor}</strong> — {l.descricao_original} · {brl(l.custo_total_landed_brl)}</button></li>
                 ))}
               </ul>
             </section>
@@ -150,23 +203,49 @@ export default function MatrizPage() {
       )}
 
       {sel && m && (
-        <aside role="dialog" aria-label="Origem do dado" className="fixed inset-y-0 right-0 z-10 w-full max-w-md overflow-y-auto border-l border-zinc-200 bg-white p-5 shadow-xl dark:border-zinc-800 dark:bg-zinc-950">
-          <div className="mb-4 flex items-start justify-between">
-            <h2 className="text-lg font-semibold">Origem do dado</h2>
-            <button onClick={() => setSelId(null)} aria-label="Fechar" className="text-xl leading-none">×</button>
-          </div>
-          <dl className="space-y-2 text-sm">
-            {([
+        <>
+          <div aria-hidden onClick={() => setSelId(null)} className="fixed inset-0 z-30 bg-black/30" />
+          <aside role="dialog" aria-label="Origem do dado" className="drawer-in fixed inset-y-0 right-0 z-40 w-full max-w-lg overflow-y-auto border-l border-line bg-surface p-5 shadow-drawer">
+            <div className="mb-3 flex items-start justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-semibold tracking-tight">Origem do dado</h2>
+                <p className="text-sm text-muted">{sel.fornecedor} · {sel.part_number ?? sel.descricao_original}</p>
+              </div>
+              <button onClick={() => setSelId(null)} aria-label="Fechar" className="rounded p-1 text-2xl leading-none text-muted hover:bg-surface-2 hover:text-fg">×</button>
+            </div>
+
+            <div className="num rounded-lg border border-ok-line bg-ok-bg p-3">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-ok">Landed total</div>
+              <div className="text-2xl font-semibold text-ok">{brl(sel.custo_total_landed_brl)}</div>
+              <div className="text-xs text-muted">{brl(sel.custo_unitario_landed_brl)} por {sel.unidade_normalizada}</div>
+            </div>
+
+            <div className="mt-3 flex flex-wrap gap-1.5">
+              {sel.aliquotas_estimadas && <Badge tone="warn">Alíquota estimada</Badge>}
+              {sel.revisao_necessaria && <Badge tone="danger">Revisão necessária</Badge>}
+              {sel.pareamento_manual && <Badge tone="info">Pareamento manual</Badge>}
+            </div>
+            {sel.aliquotas_estimadas && <Notice tone="warn"><div className="mt-3">⚠ Alíquotas estimadas — cadastre o NCM na seção “Alíquotas por NCM” para calcular com valores reais.</div></Notice>}
+            {sel.revisao_necessaria && <Notice tone="danger">Esta linha requer revisão manual.</Notice>}
+            {(sel.alertas ?? []).map((a, i) => <Notice key={i} tone="warn">⚠ {a}</Notice>)}
+            {(sel.alertas ?? []).length === 0 && sel.alerta_divergencia && <Notice tone="warn">⚠ {sel.alerta_divergencia}</Notice>}
+
+            <Grupo titulo="Origem" linhas={[
               ["Fornecedor", sel.fornecedor],
               ["Descrição original", sel.descricao_original],
               ["Origem (página/célula)", sel.origem_referencia],
               ["Trecho de origem", sel.origem_trecho ?? "—"],
               ["Part number", sel.part_number ?? "—"],
               ["NCM", sel.ncm ?? "—"],
+            ]} />
+            <Grupo titulo="Preço e quantidade" linhas={[
               ["Preço original", `${sel.preco_unitario_original} ${sel.moeda_original} (${sel.incoterm_original})`],
               ["Preço unitário (R$)", sel.preco_unitario_brl != null ? brl(sel.preco_unitario_brl) : "—"],
               ["Qtd original", sel.quantidade_original != null ? `${sel.quantidade_original} ${sel.unidade_original ?? ""}` : "—"],
               ["Qtd / un. normalizada", `${sel.quantidade} ${sel.unidade_normalizada}`],
+              ["Confiança do pareamento", `${Math.round(sel.confianca_pareamento * 100)}%${sel.pareamento_manual ? " (manual)" : ""}`],
+            ]} />
+            <Grupo titulo="Composição do Landed Cost" linhas={[
               ["Custos de origem", brl(sel.custos_origem_brl)],
               ["Frete rateado", brl(sel.frete_rateado_brl)],
               ["Seguro rateado", brl(sel.seguro_rateado_brl)],
@@ -179,26 +258,19 @@ export default function MatrizPage() {
               ["Despesas aduaneiras", brl(sel.despesas_brl)],
               ["Tributos (total)", brl(sel.tributos_brl)],
               ["Landed unitário", brl(sel.custo_unitario_landed_brl)],
-              ["Landed total", brl(sel.custo_total_landed_brl)],
-              ["Confiança do pareamento", `${Math.round(sel.confianca_pareamento * 100)}%${sel.pareamento_manual ? " (manual)" : ""}`],
-            ] as [string, string][]).map(([k, v]) => (
-              <div key={k} className="flex justify-between gap-4 border-b border-zinc-100 pb-1 dark:border-zinc-800"><dt className="text-zinc-500">{k}</dt><dd className="text-right">{v}</dd></div>
-            ))}
-          </dl>
-          {sel.aliquotas_estimadas && <p className="mt-3 rounded bg-amber-50 p-3 text-sm text-amber-800">⚠ Alíquotas estimadas — cadastre o NCM na seção “Alíquotas por NCM” para calcular com valores reais.</p>}
-          {sel.revisao_necessaria && <p className="mt-3 rounded bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">Esta linha requer revisão manual.</p>}
-          {(sel.alertas ?? []).map((a, i) => <p key={i} className="mt-3 rounded bg-amber-50 p-3 text-sm text-amber-800">⚠ {a}</p>)}
-          {(sel.alertas ?? []).length === 0 && sel.alerta_divergencia && <p className="mt-3 rounded bg-amber-50 p-3 text-sm text-amber-800">⚠ {sel.alerta_divergencia}</p>}
-          <EditarLinha key={`${sel.id}-${sel.created_at}-${sel.item_requisitado_id}-${sel.ncm}`} projetoId={id} linha={sel} m={m} onSaved={load} onError={setErro} />
-          {proposta?.conteudo_bruto && (
-            <>
-              <h3 className="mt-5 mb-1 text-sm font-medium">Conteúdo bruto da proposta</h3>
-              <pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded bg-zinc-100 p-3 text-xs dark:bg-zinc-900">{proposta.conteudo_bruto}</pre>
-            </>
-          )}
-        </aside>
+              ["Landed total", brl(sel.custo_total_landed_brl), true],
+            ]} />
+
+            <EditarLinha key={`${sel.id}-${sel.created_at}-${sel.item_requisitado_id}-${sel.ncm}`} projetoId={id} linha={sel} m={m} onSaved={load} onError={setErro} />
+            {proposta?.conteudo_bruto && (
+              <>
+                <h3 className="mt-5 mb-1 text-[11px] font-semibold uppercase tracking-wider text-muted">Conteúdo bruto da proposta</h3>
+                <pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded-md border border-line bg-surface-2 p-3 font-mono text-xs">{proposta.conteudo_bruto}</pre>
+              </>
+            )}
+          </aside>
+        </>
       )}
     </Shell>
   );
 }
-
