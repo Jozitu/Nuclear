@@ -1,0 +1,84 @@
+"use client";
+
+import { useParams } from "next/navigation";
+import { useEffect, useState } from "react";
+import { api, type Matriz } from "@/lib/api";
+import { montar } from "@/lib/matrix";
+import { Card, ErrorBox, Shell, btnCls } from "@/components/ui";
+
+export default function ExportPage() {
+  const { id } = useParams<{ id: string }>();
+  const [m, setM] = useState<Matriz | null>(null);
+  const [erro, setErro] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => { api.matrix(id).then(setM).catch((e) => setErro(e.message)); }, [id]);
+
+  async function exportar() {
+    if (!m) return;
+    setBusy(true);
+    try {
+      const ExcelJS = (await import("exceljs")).default;
+      const wb = new ExcelJS.Workbook();
+      const ws = wb.addWorksheet("Landed Cost");
+      ws.columns = [
+        { header: "Fornecedor", width: 22 }, { header: "SKU", width: 14 }, { header: "Descrição", width: 36 },
+        { header: "Incoterm", width: 10 }, { header: "Qtd", width: 10 }, { header: "Preço orig.", width: 12 },
+        { header: "Moeda", width: 8 }, { header: "Frete BRL", width: 12 }, { header: "Seguro BRL", width: 12 },
+        { header: "Tributos BRL", width: 13 }, { header: "Landed unit. BRL", width: 16 }, { header: "Landed total BRL", width: 16 },
+        { header: "Origem", width: 24 }, { header: "Alerta", width: 30 },
+      ];
+      ws.getRow(1).font = { bold: true };
+      const skuDe = new Map(m.itens.map((i) => [i.id, i.codigo_sku]));
+      m.linhas.forEach((l, idx) => {
+        const r = idx + 2;
+        ws.addRow([
+          l.fornecedor, l.item_requisitado_id ? skuDe.get(l.item_requisitado_id) ?? "" : "(sem pareamento)", l.descricao_original,
+          l.incoterm_original, l.quantidade, l.preco_unitario_original, l.moeda_original,
+          l.frete_rateado_brl, l.seguro_rateado_brl, l.tributos_brl, l.custo_unitario_landed_brl,
+          { formula: `K${r}*E${r}`, result: l.custo_total_landed_brl },
+          l.origem_referencia, l.alerta_divergencia ?? "",
+        ]);
+      });
+      const fim = m.linhas.length + 1;
+      const d = montar(m);
+      const rt = fim + 2;
+      ws.getCell(`A${rt}`).value = "Total por fornecedor";
+      ws.getCell(`A${rt}`).font = { bold: true };
+      d.fornecedores.forEach((f, i) => {
+        const r = rt + 1 + i;
+        ws.getCell(`A${r}`).value = f;
+        ws.getCell(`L${r}`).value = { formula: `SUMIF($A$2:$A$${fim},A${r},$L$2:$L$${fim})`, result: d.totais[f] };
+      });
+      const ultimo = rt + d.fornecedores.length;
+      if (d.fornecedores.length) {
+        ws.getCell(`A${ultimo + 2}`).value = "Menor TCO total";
+        ws.getCell(`L${ultimo + 2}`).value = { formula: `MIN(L${rt + 1}:L${ultimo})` };
+      }
+      ["F", "H", "I", "J", "K", "L"].forEach((c) => (ws.getColumn(c).numFmt = "#,##0.00"));
+      const buf = await wb.xlsx.writeBuffer();
+      const url = URL.createObjectURL(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `rfq-${m.projeto.nome.replace(/\W+/g, "-").toLowerCase()}.xlsx`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (e) { setErro((e as Error).message); }
+    setBusy(false);
+  }
+
+  return (
+    <Shell title="Exportação" back={{ href: `/projects/${id}/matrix`, label: "Matriz comparativa" }}>
+      <ErrorBox msg={erro} />
+      <Card title="Exportar para Excel">
+        <p className="mb-4 text-sm text-zinc-600 dark:text-zinc-400">
+          Gera um .xlsx com todas as linhas normalizadas. O total por linha (Landed unit. × Qtd), os totais por fornecedor e o menor TCO são fórmulas vivas do Excel — edite quantidades ou custos e tudo recalcula.
+        </p>
+        <button onClick={exportar} disabled={!m || m.linhas.length === 0 || busy} className={btnCls}>
+          {busy ? "Gerando…" : `Baixar .xlsx${m ? ` (${m.linhas.length} linhas)` : ""}`}
+        </button>
+        {m && m.linhas.length === 0 && <p className="mt-3 text-sm text-zinc-500">Nenhuma linha para exportar ainda.</p>}
+      </Card>
+    </Shell>
+  );
+}
