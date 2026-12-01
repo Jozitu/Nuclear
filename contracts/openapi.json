@@ -1,0 +1,1006 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "RFQ Normalizer API",
+    "description": "API determinística para normalização de cotações B2B e cálculo de Landed Cost.",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/health": {
+      "get": {
+        "tags": [
+          "system"
+        ],
+        "summary": "Healthcheck",
+        "description": "Verify API and SQLite database availability.",
+        "operationId": "healthcheck_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects": {
+      "get": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "List Projects",
+        "description": "List RFQ quotation projects ordered by creation timestamp descending.",
+        "operationId": "list_projects_projects_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CotacaoProjeto"
+                  },
+                  "type": "array",
+                  "title": "Response List Projects Projects Get"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Create Project",
+        "description": "Create a new RFQ quotation project.",
+        "operationId": "create_project_projects_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CotacaoProjetoCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CotacaoProjeto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{project_id}": {
+      "get": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Get Project",
+        "description": "Fetch a single RFQ quotation project by ID.",
+        "operationId": "get_project_projects__project_id__get",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CotacaoProjeto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{project_id}/items": {
+      "post": {
+        "tags": [
+          "items"
+        ],
+        "summary": "Add Requested Item",
+        "description": "Add a requested SKU line item to a project.",
+        "operationId": "add_requested_item_projects__project_id__items_post",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ItemRequisitadoCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemRequisitado"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{project_id}/quotes/upload": {
+      "post": {
+        "tags": [
+          "quotes"
+        ],
+        "summary": "Upload Quote",
+        "description": "Receive a supplier quotation via PDF, XLSX, or raw WhatsApp/e-mail text.",
+        "operationId": "upload_quote_projects__project_id__quotes_upload_post",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_quote_projects__project_id__quotes_upload_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuoteUploadResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{project_id}/matrix": {
+      "get": {
+        "tags": [
+          "matrix"
+        ],
+        "summary": "Get Project Matrix",
+        "description": "Return the project overview, requested items, raw quotes, and normalized lines.",
+        "operationId": "get_project_matrix_projects__project_id__matrix_get",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectMatrixResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Body_upload_quote_projects__project_id__quotes_upload_post": {
+        "properties": {
+          "fornecedor": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Fornecedor"
+          },
+          "moeda_original": {
+            "type": "string",
+            "enum": [
+              "BRL",
+              "USD",
+              "EUR",
+              "CNY"
+            ],
+            "title": "Moeda Original",
+            "default": "USD"
+          },
+          "incoterm": {
+            "type": "string",
+            "enum": [
+              "EXW",
+              "FOB",
+              "CIF",
+              "CFR",
+              "FCA",
+              "DDP"
+            ],
+            "title": "Incoterm",
+            "default": "FOB"
+          },
+          "raw_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Raw Text"
+          },
+          "file": {
+            "anyOf": [
+              {
+                "type": "string",
+                "contentMediaType": "application/octet-stream"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File"
+          }
+        },
+        "type": "object",
+        "required": [
+          "fornecedor"
+        ],
+        "title": "Body_upload_quote_projects__project_id__quotes_upload_post"
+      },
+      "CotacaoProjeto": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "nome": {
+            "type": "string",
+            "title": "Nome"
+          },
+          "moeda_alvo": {
+            "type": "string",
+            "enum": [
+              "BRL",
+              "USD",
+              "EUR",
+              "CNY"
+            ],
+            "title": "Moeda Alvo",
+            "default": "BRL"
+          },
+          "uf_destino": {
+            "type": "string",
+            "maxLength": 2,
+            "minLength": 2,
+            "title": "Uf Destino"
+          },
+          "taxa_cambio_usd_brl": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Taxa Cambio Usd Brl"
+          },
+          "modal": {
+            "type": "string",
+            "enum": [
+              "maritimo",
+              "aereo",
+              "rodoviario"
+            ],
+            "title": "Modal",
+            "default": "maritimo"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "rascunho",
+              "em_analise",
+              "concluido"
+            ],
+            "title": "Status",
+            "default": "rascunho"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "nome",
+          "uf_destino",
+          "taxa_cambio_usd_brl",
+          "created_at"
+        ],
+        "title": "CotacaoProjeto",
+        "description": "RFQ quotation project entity."
+      },
+      "CotacaoProjetoCreate": {
+        "properties": {
+          "nome": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Nome"
+          },
+          "moeda_alvo": {
+            "type": "string",
+            "enum": [
+              "BRL",
+              "USD",
+              "EUR",
+              "CNY"
+            ],
+            "title": "Moeda Alvo",
+            "default": "BRL"
+          },
+          "uf_destino": {
+            "type": "string",
+            "maxLength": 2,
+            "minLength": 2,
+            "title": "Uf Destino",
+            "default": "SP"
+          },
+          "taxa_cambio_usd_brl": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Taxa Cambio Usd Brl",
+            "default": 5.5
+          },
+          "modal": {
+            "type": "string",
+            "enum": [
+              "maritimo",
+              "aereo",
+              "rodoviario"
+            ],
+            "title": "Modal",
+            "default": "maritimo"
+          }
+        },
+        "type": "object",
+        "required": [
+          "nome"
+        ],
+        "title": "CotacaoProjetoCreate",
+        "description": "Payload to create a new RFQ quotation project."
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "HealthResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "ok",
+            "title": "Status"
+          },
+          "service": {
+            "type": "string",
+            "title": "Service"
+          },
+          "database": {
+            "type": "string",
+            "const": "ok",
+            "title": "Database"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "service",
+          "database"
+        ],
+        "title": "HealthResponse",
+        "description": "Healthcheck response payload."
+      },
+      "ItemRequisitado": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "projeto_id": {
+            "type": "string",
+            "title": "Projeto Id"
+          },
+          "codigo_sku": {
+            "type": "string",
+            "title": "Codigo Sku"
+          },
+          "descricao": {
+            "type": "string",
+            "title": "Descricao"
+          },
+          "part_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Part Number"
+          },
+          "ncm": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ncm"
+          },
+          "quantidade": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Quantidade"
+          },
+          "unidade": {
+            "type": "string",
+            "title": "Unidade"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "projeto_id",
+          "codigo_sku",
+          "descricao",
+          "quantidade",
+          "unidade",
+          "created_at"
+        ],
+        "title": "ItemRequisitado",
+        "description": "Requested SKU line item in a quotation project."
+      },
+      "ItemRequisitadoCreate": {
+        "properties": {
+          "codigo_sku": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Codigo Sku"
+          },
+          "descricao": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Descricao"
+          },
+          "part_number": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Part Number"
+          },
+          "ncm": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ncm"
+          },
+          "quantidade": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Quantidade"
+          },
+          "unidade": {
+            "type": "string",
+            "maxLength": 30,
+            "minLength": 1,
+            "title": "Unidade",
+            "default": "un"
+          }
+        },
+        "type": "object",
+        "required": [
+          "codigo_sku",
+          "descricao",
+          "quantidade"
+        ],
+        "title": "ItemRequisitadoCreate",
+        "description": "Payload to register a requested SKU line item for a project."
+      },
+      "LinhaNormalizada": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "projeto_id": {
+            "type": "string",
+            "title": "Projeto Id"
+          },
+          "proposta_id": {
+            "type": "string",
+            "title": "Proposta Id"
+          },
+          "item_requisitado_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Requisitado Id"
+          },
+          "fornecedor": {
+            "type": "string",
+            "title": "Fornecedor"
+          },
+          "descricao_original": {
+            "type": "string",
+            "title": "Descricao Original"
+          },
+          "part_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Part Number"
+          },
+          "ncm": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ncm"
+          },
+          "quantidade": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Quantidade"
+          },
+          "unidade_normalizada": {
+            "type": "string",
+            "title": "Unidade Normalizada"
+          },
+          "preco_unitario_original": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Preco Unitario Original"
+          },
+          "moeda_original": {
+            "type": "string",
+            "enum": [
+              "BRL",
+              "USD",
+              "EUR",
+              "CNY"
+            ],
+            "title": "Moeda Original"
+          },
+          "incoterm_original": {
+            "type": "string",
+            "enum": [
+              "EXW",
+              "FOB",
+              "CIF",
+              "CFR",
+              "FCA",
+              "DDP"
+            ],
+            "title": "Incoterm Original"
+          },
+          "frete_rateado_brl": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Frete Rateado Brl"
+          },
+          "seguro_rateado_brl": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Seguro Rateado Brl"
+          },
+          "tributos_brl": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Tributos Brl"
+          },
+          "custo_unitario_landed_brl": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Custo Unitario Landed Brl"
+          },
+          "custo_total_landed_brl": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Custo Total Landed Brl"
+          },
+          "confianca_pareamento": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Confianca Pareamento"
+          },
+          "alerta_divergencia": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alerta Divergencia"
+          },
+          "origem_referencia": {
+            "type": "string",
+            "title": "Origem Referencia"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "projeto_id",
+          "proposta_id",
+          "fornecedor",
+          "descricao_original",
+          "quantidade",
+          "unidade_normalizada",
+          "preco_unitario_original",
+          "moeda_original",
+          "incoterm_original",
+          "frete_rateado_brl",
+          "seguro_rateado_brl",
+          "tributos_brl",
+          "custo_unitario_landed_brl",
+          "custo_total_landed_brl",
+          "confianca_pareamento",
+          "origem_referencia",
+          "created_at"
+        ],
+        "title": "LinhaNormalizada",
+        "description": "Normalized quotation line item with deterministic Landed Cost breakdown."
+      },
+      "ProjectMatrixResponse": {
+        "properties": {
+          "projeto": {
+            "$ref": "#/components/schemas/CotacaoProjeto"
+          },
+          "itens": {
+            "items": {
+              "$ref": "#/components/schemas/ItemRequisitado"
+            },
+            "type": "array",
+            "title": "Itens"
+          },
+          "propostas": {
+            "items": {
+              "$ref": "#/components/schemas/PropostaBruta"
+            },
+            "type": "array",
+            "title": "Propostas"
+          },
+          "linhas": {
+            "items": {
+              "$ref": "#/components/schemas/LinhaNormalizada"
+            },
+            "type": "array",
+            "title": "Linhas"
+          }
+        },
+        "type": "object",
+        "required": [
+          "projeto",
+          "itens",
+          "propostas",
+          "linhas"
+        ],
+        "title": "ProjectMatrixResponse",
+        "description": "Comparative Landed Cost matrix payload for a quotation project."
+      },
+      "PropostaBruta": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "projeto_id": {
+            "type": "string",
+            "title": "Projeto Id"
+          },
+          "fornecedor": {
+            "type": "string",
+            "title": "Fornecedor"
+          },
+          "origem_tipo": {
+            "type": "string",
+            "enum": [
+              "pdf",
+              "xlsx",
+              "texto"
+            ],
+            "title": "Origem Tipo"
+          },
+          "nome_arquivo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nome Arquivo"
+          },
+          "conteudo_bruto": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conteudo Bruto"
+          },
+          "moeda_original": {
+            "type": "string",
+            "enum": [
+              "BRL",
+              "USD",
+              "EUR",
+              "CNY"
+            ],
+            "title": "Moeda Original",
+            "default": "USD"
+          },
+          "incoterm": {
+            "type": "string",
+            "enum": [
+              "EXW",
+              "FOB",
+              "CIF",
+              "CFR",
+              "FCA",
+              "DDP"
+            ],
+            "title": "Incoterm",
+            "default": "FOB"
+          },
+          "status_extracao": {
+            "type": "string",
+            "enum": [
+              "recebida",
+              "extraida",
+              "erro"
+            ],
+            "title": "Status Extracao",
+            "default": "recebida"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "projeto_id",
+          "fornecedor",
+          "origem_tipo",
+          "created_at"
+        ],
+        "title": "PropostaBruta",
+        "description": "Raw supplier quotation upload (PDF, XLSX, or pasted text)."
+      },
+      "QuoteUploadResponse": {
+        "properties": {
+          "proposta": {
+            "$ref": "#/components/schemas/PropostaBruta"
+          },
+          "linhas_criadas": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Linhas Criadas"
+          },
+          "mensagem": {
+            "type": "string",
+            "title": "Mensagem"
+          }
+        },
+        "type": "object",
+        "required": [
+          "proposta",
+          "linhas_criadas",
+          "mensagem"
+        ],
+        "title": "QuoteUploadResponse",
+        "description": "Response returned after uploading a supplier quotation."
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    }
+  }
+}
