@@ -49,11 +49,28 @@ Notação: `item` = linha de produto; `Σ` = soma sobre itens.
 | 32 | Fluxo de pagamento | 100% custos operacionais no início; 30% FOB p/ iniciar produção; 70% FOB ao fim; certificação 50/50; frete+taxas logísticas; ~10 dias antes do desembaraço: impostos + rodoviário + desembaraço + armazenagem |
 | 33 | Checagem de sanidade | "ICMS ZERADO" se ICMS ≤ 0; compara total do cálculo com total do resumo ("SIMULAÇÃO CORRETA/ERRADA") |
 
-**Módulo de saída da importadora (cenários Conta e Ordem / Compra e Venda / Alagoas):**
-- Taxa administrativa por faixa do valor da NF: ≥600k→2%; ≥400k→2,5%; ≥300k→3%; ≥200k→3,5%; ≥100k→4%; ≥50k→fixo R$5.000; senão 0.
-- Tributos sobre a taxa administrativa: ISS 5%, CBS 11,3%, IBS 0,1%, IRPJ 1,2%, CSLL 1,08%.
-- Base ICMS saída: `custo_antes_impostos / 0,88` (Simples) ou `/ 0,96` (Lucro); ICMS = base × 12% (Simples) ou 4% (Lucro); "desconto ICMS" = base × 8% (Simples).
-- NF sem IPI = custo nacionalizado + ICMS; IPI rateado por peso/proporção da base; CBS 11,3% e IBS 0,1% sobre `NF − ICMS − ISS`.
+**Cenários com importadora (Conta e Ordem / Compra e Venda / Alagoas) — varredura completa:**
+
+Diferenças em relação ao Convencional (válidas para os três):
+- **Não existe coluna de ICMS na entrada.** O imposto na entrada é só AFRMM + Siscomex + II + IPI + CBS + IBS (+ AD/IS/outros). O ICMS só aparece na **NF de saída da importadora** (benefício fiscal; por isso existe a lista "NCMs sem benefício fiscal"). Se a NCM está nessa lista, o cenário não se aplica.
+- O custo nacionalizado do item **inclui os impostos de saída rateados por peso** (`peso_item/peso_total × impostos_saída`).
+- Custo líquido após créditos (Lucro Presumido = Lucro Real na planilha): `nacionalizado − ICMS_saída_rateado − IPI_saída − CBS_entrada − IBS_entrada`.
+
+Composição da NF de saída (totais; depois rateados por peso):
+1. `BG = despesas_aduaneiras_logísticas + rodoviário + FOB_brl + frete_DI + impostos_entrada + despesas_da_taxa_administrativa`
+2. `custo_antes_impostos = BG − crédito_IPI` (crédito IPI = −IPI da entrada)
+3. `base_ICMS`: **Conta e Ordem** = custo/0,88 (Simples) ou /0,96 (Lucro); **Compra e Venda e Alagoas** = custo/0,96 sempre
+4. `ICMS_nf`: **C&O** = base × 12% (Simples) ou 4% (Lucro); **C&V** = base × 12% (Simples) ou 4% (Lucro); **Alagoas** = base × 4% fixo
+5. `NF_sem_IPI = BG + ICMS_nf`; `IPI_saída = NF_sem_IPI × (peso_da_base_do_item / total) × IPI%_item`; `NF_com_IPI = NF_sem_IPI + IPI_saída`
+6. CBS saída = `max(0, NF_sem_IPI − ICMS_nf − ISS) × 11,3%`; IBS saída = idem × 0,1%
+7. **ICMS efetivo** (o que de fato se paga): **C&O** = base × 4% (ambos regimes); **C&V** = base × 12% (Simples) ou 4% (Lucro); **Alagoas** = idem C&V. "Desconto ICMS" (benefício) = base × 8% quando Simples, 0 quando Lucro.
+8. **"Impostos na saída"** que vai para o resumo: **C&O** = `IPI + ICMS_efetivo` (CBS/IBS da saída ficam de fora); **C&V** = Simples: `IPI + CBS + IBS + ICMS_efetivo`; Lucro: total de impostos de saída; **Alagoas** = `IPI + CBS + IBS + ICMS_efetivo`.
+
+Parâmetros específicos por cenário:
+- **Frete/rodoviário/despesas** vêm de colunas diferentes por cenário (no C&V e Alagoas o frete armador e o rodoviário podem ser 0 porque o importador paga).
+- **Fee de gerenciamento da Alagoas** usa outra tabela: FOB `<30k` → fixo USD 3.000; `<49k` 10%; `<69k` 9%; `<89k` 8%; `<119k` 7%; `<149k` 6%; `<249k` 5%; `<500k` 4%; senão 3%.
+- **Taxa administrativa da importadora** (faixas sobre a NF com IPI: ≥600k→2%; ≥400k→2,5%; ≥300k→3%; ≥200k→3,5%; ≥100k→4%; ≥50k→R$5.000 fixo) e seus tributos (ISS 5%, CBS 11,3%, IBS 0,1%, IRPJ 1,2%, CSLL 1,08%) **estão calculados mas NÃO ligados**: a célula que recebe a taxa fica vazia, então hoje ela entra como zero em todos os cenários. Tratar como **parâmetro opcional desligado por padrão**; só ligar se o negócio confirmar que deve cobrar.
+- Alagoas: o porto de destino aponta por engano para a origem (bug de planilha, não replicar).
 
 ### 1B. Informação externa (NÃO é fórmula — precisa de conhecimento/consulta/decisão humana)
 
@@ -76,13 +93,13 @@ Notação: `item` = linha de produto; `Σ` = soma sobre itens.
 
 ### 1C. Pontos de atenção encontrados (decidir antes de codar)
 
-1. **Subfaturamento embutido.** As colunas "REAL / REDUZIDO / TX ON / DIFERENÇA / VALOR RESTANTE" implementam declarar um valor reduzido na DI e tratar a diferença como "valor restante" pago fora. Aqui o fator está em 1 (inativo). Reduzir o valor aduaneiro declarado é infração aduaneira. **Não incluí essa mecânica no prompt**; recomendo não portá-la sem validação jurídica.
-2. **Duas tabelas de ICMS por UF divergentes** (coluna AB × aba DADOS), e a aba Alagoas usa destino = origem (célula B4 aponta para B3).
-3. **AFRMM a 8%** com base incluindo capatazia + R$21,20 fixos — confirmar com o despachante (o glossário não explica).
-4. **Seguro duplicado em lógica**: entra no valor aduaneiro e também em "despesas aduaneiras" (por isso o `−Q` na fórmula do item).
-5. **CBS 11,2%/11,3% e IBS 0,1%** hardcoded em células; devem virar parâmetro por ano-calendário.
-6. Referências quebradas (`#REF!`) na aba VALORES/ARM. e nomes definidos órfãos — legado, ignorar.
-7. Classificação de cliente (B340) aparentemente sem efeito no cálculo.
+1. **Subfaturamento (REAL / REDUZIDO / TX ON / VALOR RESTANTE).** Decisão: **mantido de fora** do prompt e do backend (fator fixo em 1).
+2. **Duas tabelas de ICMS por UF com valores diferentes dentro da mesma planilha.** A fórmula de cálculo (coluna AB) usa uma lista e a aba oculta DADOS tem outra. Diferem em 16 de 27 UFs, ex.: RJ 22% × 18%, AL 21,5% × 19%, MA 23% × 20%, PE 20,5% × 18%, SE 20% × 22% (a DADOS é maior só em SE e RS). O cálculo real usa a coluna AB; a DADOS parece ser tabela antiga/alternativa. **Decisão necessária:** uma única tabela oficial (sugestão: usar a da fórmula AB como padrão inicial, pois é a que gera os números dos orçamentos, e validar com o contador).
+3. **Parâmetros que estão "soltos" em fórmulas.** O **AFRMM** é calculado como 8% sobre (frete + capatazia) + R$21,20, mas AFRMM é um adicional legal sobre o frete, e a base com capatazia/valor fixo pode não ser a regra correta; e **CBS 11,2%/11,3% e IBS 0,1%** estão escritos direto nas células, quando na reforma tributária essas alíquotas mudam de ano para ano. **Decisão necessária:** guardar esses percentuais num arquivo de parâmetros com vigência (ano) e confirmar com o despachante/contador a base do AFRMM.
+4. **Classificação de cliente (OURO/PRATA/BRONZE/KEY ACCOUNT):** sem uso nas fórmulas → ignorado, conforme combinado.
+5. **Seguro entra duas vezes na lógica:** compõe o valor aduaneiro e também as despesas aduaneiras (daí o `−seguro` na fórmula do custo por item). Replicar tal qual para os totais fecharem com a planilha.
+6. Referências quebradas (`#REF!`) nas abas VALORES/ARM. e nomes definidos órfãos — legado, ignorar.
+7. **Taxa administrativa da importadora** calculada mas desconectada (ver seção de cenários).
 
 ---
 
